@@ -35,7 +35,7 @@ Phase 0: Planning & Vision
   цифровая брошюра корпоративной программы «ИИ в работе с командой»
   (сборка на Node) и её PDF-версия `brochure.pdf`.
 - [projects/mango-bcreq/](projects/mango-bcreq/README.md) — витрина BCREQ (mango):
-  промпты и стандарты подготовки спецификации бизнес-требований. Мастер — приватный
+  промпты и стандарты подготовки спецификации бизнес-требований. Мастер — публичный
   репозиторий `G-Ivan-A/mango_ba_prompts`; витрина публикуется в изолированном
   разделе `/mango/` на зафиксированном коммите, страница описания —
   `/projects/mango-bcreq/`.
@@ -75,11 +75,12 @@ Phase 0: Planning & Vision
 
 Владелец репозитория выполняет один раз, по порядку:
 
-1. **Секрет `MANGO_SITE_TOKEN`.** Fine-grained personal access token: Resource owner —
-   `G-Ivan-A`, Repository access — только `mango_ba_prompts`, Permissions — Contents:
-   Read-only. Добавить в Settings → Secrets and variables → Actions → New repository
-   secret. Без секрета или с отозванным токеном сборка `main` останавливается с причиной
-   (ГК-2), ничего не публикуется.
+1. **Секрет `MANGO_SITE_TOKEN` — только если `mango_ba_prompts` приватный.** Сейчас
+   репозиторий публичный, и сборка читает его без токена. Если он станет приватным:
+   fine-grained personal access token, Resource owner — `G-Ivan-A`, Repository access —
+   только `mango_ba_prompts`, Permissions — Contents: Read-only; добавить в Settings →
+   Secrets and variables → Actions → New repository secret. Если спица недоступна,
+   сборка `main` останавливается с причиной (ГК-2), ничего не публикуется.
 2. **Источник Pages.** Settings → Pages → Build and deployment → Source:
    **GitHub Actions** (вместо «Deploy from a branch»). Пока источник — ветка, workflow
    не публикует и сообщает об этом ошибкой.
@@ -87,7 +88,7 @@ Phase 0: Planning & Vision
    После публикации workflow сверяет `mango/deploy.json` с ожидаемыми версией и
    коммитом и проверяет коды ответа основных адресов.
 
-Срок действия токена ограничен: перед истечением выпустить новый и заменить значение
+Если секрет задан, срок действия токена ограничен: перед истечением выпустить новый и заменить значение
 секрета. Обновление версии витрины — см. [projects/mango-bcreq/README.md](projects/mango-bcreq/README.md#переход-на-новую-версию-спицы).
 
 ### Локально

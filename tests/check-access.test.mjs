@@ -39,17 +39,26 @@ describe('checkAccess', () => {
   test('доступ есть: коммит и каталог site/ на нём', async () => {
     const { fetchImpl, calls } = fakeFetch(OK);
     const result = await checkAccess({ token: ` ${TOKEN}\n`, lock, fetchImpl });
-    assert.deepEqual(result, { repository: lock.repository, commit: lock.commit, path: 'site', entries: 2 });
+    assert.deepEqual(result, { repository: lock.repository, commit: lock.commit, path: 'site', entries: 2, anonymous: false });
     assert.equal(calls.length, 2);
     assert.equal(calls[0].url, `https://api.github.com/repos/example-owner/fixture-spoke/commits/${lock.commit}`);
     assert.equal(calls[0].options.headers.Authorization, `Bearer ${TOKEN}`);
   });
 
   for (const token of [undefined, '', '  \n']) {
-    test(`секрет не задан (${JSON.stringify(token)}) — запросов нет, причина и что сделать`, async () => {
+    test(`секрет не задан (${JSON.stringify(token)}), репозиторий публичный — анонимный доступ`, async () => {
       const { fetchImpl, calls } = fakeFetch(OK);
-      await rejects(checkAccess({ token, lock, fetchImpl }), /Секрет MANGO_SITE_TOKEN не задан или пуст.*Contents — Read-only/);
-      assert.equal(calls.length, 0);
+      const result = await checkAccess({ token, lock, fetchImpl });
+      assert.equal(result.anonymous, true);
+      assert.equal(calls.length, 2);
+      assert.equal(calls[0].options.headers.Authorization, undefined);
+    });
+  }
+
+  for (const status of [401, 403, 404]) {
+    test(`секрет не задан, репозиторий приватный (${status}) — причина и что сделать`, async () => {
+      const { fetchImpl } = fakeFetch({ '/commits/': { status } });
+      await rejects(checkAccess({ token: '', lock, fetchImpl }), /недоступен без токена.*секрет MANGO_SITE_TOKEN.*Contents — Read-only/);
     });
   }
 
@@ -80,10 +89,10 @@ describe('checkAccess', () => {
       /нет index\.html/);
   });
 
-  test('CLI: пустой секрет — код 1 и аннотация ::error с причиной', () => {
+  test('CLI: несуществующий lock-файл — код 1 и аннотация ::error с причиной', () => {
     let failure;
     try {
-      execFileSync(process.execPath, ['projects/mango-bcreq/scripts/check-access.mjs'], {
+      execFileSync(process.execPath, ['projects/mango-bcreq/scripts/check-access.mjs', '--lock', 'no-such-source.json'], {
         cwd: ROOT, env: { PATH: process.env.PATH, GITHUB_ACTIONS: 'true', MANGO_SITE_TOKEN: '' }, encoding: 'utf8', stdio: 'pipe',
       });
     } catch (error) {
@@ -91,6 +100,6 @@ describe('checkAccess', () => {
     }
     assert.ok(failure, 'ожидался ненулевой код выхода');
     assert.equal(failure.status, 1);
-    assert.match(failure.stderr, /^::error title=Нет доступа к витрине BCREQ::Секрет MANGO_SITE_TOKEN не задан/);
+    assert.match(failure.stderr, /^::error title=Нет доступа к витрине BCREQ::/);
   });
 });
