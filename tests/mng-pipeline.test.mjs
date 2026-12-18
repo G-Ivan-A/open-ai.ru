@@ -11,7 +11,7 @@ import { checkPrivacy } from '../projects/mng-requirements/scripts/check-privacy
 import {
   versionAssets,
 } from '../projects/mng-requirements/scripts/prepare-site.mjs';
-import { treeHash } from '../projects/mng-requirements/scripts/tree.mjs';
+import { listFiles, treeHash } from '../projects/mng-requirements/scripts/tree.mjs';
 
 const SOURCE = path.join(ROOT, "projects/mng-requirements/site");
 const tmp = mkdtempSync(path.join(os.tmpdir(), 'open-ai-site-'));
@@ -138,3 +138,13 @@ for (const { id, content, contentHash } of catalog.prompts) {
     assert.equal(hash('sha256', content), contentHash);
   });
 }
+
+test('Публикация 2.9.6 содержит все 109 файлов и блоки передачи для каждого шага', () => {
+  const files = listFiles(SOURCE);
+  assert.equal(files.length, 109);
+  assert.equal(files.filter((file) => file.startsWith('screenshots/') && file.endsWith('.png')).length, 85);
+  const { steps } = JSON.parse(readFileSync(path.join(SOURCE, 'data/step-handoff.json'), 'utf8'));
+  assert.deepEqual(Object.keys(steps).sort(), mngSteps(SOURCE).sort());
+  const blocks = Object.keys(steps).sort().map((code) => steps[code].block);
+  assert.equal(hash('sha256', JSON.stringify(blocks)), 'bfd85c8342980eb524a20f4f8fdf1d527538e2a3112b02610876f1ef4e4a8864');
+});
