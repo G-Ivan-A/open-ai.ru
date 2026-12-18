@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Проверка доступа к приватной спице до сборки (issue #68, ГК-2: fail-closed с явной причиной).
 //
-//   MANGO_SITE_TOKEN=… node scripts/check-access.mjs [--lock source.json]
+//   MNG_SITE_TOKEN=… node scripts/check-access.mjs [--lock source.json]
 //
 // Токен необязателен для публичного репозитория спицы. Если задан (fine-grained PAT,
 // Contents: Read-only на репозиторий спицы), он проверяется запросами
@@ -12,7 +12,7 @@
 import path from 'node:path';
 import { LOCK, readLock } from './lock.mjs';
 
-export const SECRET = 'MANGO_SITE_TOKEN';
+export const SECRET = 'MNG_SITE_TOKEN';
 
 export class AccessError extends Error {}
 
@@ -82,12 +82,17 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   const i = process.argv.indexOf('--lock');
   try {
     const lock = readLock(i > 0 ? path.resolve(process.argv[i + 1]) : LOCK);
+    if (lock.repository === "private/prompts") {
+      const repository = process.env.MNG_SITE_REPOSITORY;
+      if (!/^[\w.-]+\/[\w.-]+$/.test(repository ?? "")) throw new AccessError("Задайте секрет MNG_SITE_REPOSITORY (owner/repo).");
+      lock.repository = repository;
+    }
     const result = await checkAccess({ token: process.env[SECRET], lock });
     console.log(`✔ Доступ к ${result.repository}@${result.commit.slice(0, 7)}/${result.path}: ${result.entries} записей`
       + (result.anonymous ? ' (без токена: репозиторий публичный).' : '.'));
   } catch (error) {
     const message = error instanceof AccessError ? error.message : `Ошибка проверки доступа: ${error.message}`;
-    console.error(process.env.GITHUB_ACTIONS ? `::error title=Нет доступа к витрине BCREQ::${message}` : `✘ ${message}`);
+    console.error(process.env.GITHUB_ACTIONS ? `::error title=Нет доступа к витрине Требования::${message}` : `✘ ${message}`);
     process.exit(1);
   }
 }

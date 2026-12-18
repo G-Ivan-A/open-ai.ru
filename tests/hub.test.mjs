@@ -1,5 +1,5 @@
 // Стартовая страница, 404 и страница «О витрине» в браузере (issue #68: ФТ-1, ФТ-3, ФТ-5, ФТ-6, НФТ-6, ГК-1).
-// Сайт собирается из тестовой витрины (projects/mango-bcreq/tests/fixture) под base path /open-ai.ru/,
+// Сайт собирается из тестовой витрины (projects/mng-requirements/tests/fixture) под base path /open-ai.ru/,
 // как на GitHub Pages; нужен Chrome (CHROME_PATH или установленный канал chrome).
 import assert from 'node:assert/strict';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
@@ -7,10 +7,10 @@ import os from 'node:os';
 import path from 'node:path';
 import { after, before, describe, test } from 'node:test';
 import { build, ROOT } from '../scripts/build-site.mjs';
-import { launch } from '../scripts/check-mango.mjs';
+import { launch } from '../scripts/check-mng.mjs';
 import { serve } from '../scripts/static-server.mjs';
 
-const FIXTURE = path.join(ROOT, 'projects/mango-bcreq/tests/fixture');
+const FIXTURE = path.join(ROOT, 'projects/mng-requirements/tests/fixture');
 const BASE = '/open-ai.ru/';
 let tmp;
 let server;
@@ -19,7 +19,7 @@ let origin;
 
 before(async () => {
   tmp = mkdtempSync(path.join(os.tmpdir(), 'open-ai-hub-'));
-  build({ out: tmp, basePath: BASE, mangoSource: path.join(FIXTURE, 'site'), mangoLock: path.join(FIXTURE, 'source.json') });
+  build({ out: tmp, basePath: BASE, mngSource: path.join(FIXTURE, 'site'), mngLock: path.join(FIXTURE, 'source.json') });
   server = await serve({ root: tmp, base: BASE });
   origin = server.url;
   browser = await launch();
@@ -77,7 +77,7 @@ function contrastReport() {
 
 describe('стартовая страница', () => {
   for (const colorScheme of ['light', 'dark']) {
-    for (const url of [BASE, `${BASE}projects/mango-bcreq/`, `${BASE}no-such-page`]) {
+    for (const url of [BASE, `${BASE}projects/mng-requirements/`, `${BASE}no-such-page`]) {
       test(`контраст текста ≥ 4.5:1 — ${url}, тема ${colorScheme}`, async () => {
         const { page, close } = await open(url, { colorScheme });
         try {
@@ -122,8 +122,8 @@ describe('стартовая страница', () => {
         assert.ok(card.title && card.text > 20, JSON.stringify(card));
         assert.equal(card.open, 'Открыть');
       }
-      assert.deepEqual(cards.map((c) => c.href), ['projects/ai-team-management-program/', 'mango/']);
-      assert.match(cards[1].title, /BCREQ \(mango\)/);
+      assert.deepEqual(cards.map((c) => c.href), ['projects/ai-team-management-program/', 'mng/']);
+      assert.match(cards[1].title, /Требования \(MNG\)/);
       assert.deepEqual(errors, []);
     } finally {
       await close();
@@ -138,7 +138,7 @@ describe('стартовая страница', () => {
       const names = await page.locator('a').evaluateAll((list) => list.map((a) => (a.getAttribute('aria-label') || a.textContent).trim()));
       assert.ok(names.every(Boolean), JSON.stringify(names));
       assert.equal(await page.getByRole('link', { name: 'Открыть проект «ИИ в работе с командой»' }).count(), 1);
-      assert.equal(await page.getByRole('link', { name: 'Открыть витрину BCREQ (mango)' }).count(), 1);
+      assert.equal(await page.getByRole('link', { name: 'Открыть витрину Требования (MNG)' }).count(), 1);
     } finally {
       await close();
     }
@@ -160,7 +160,7 @@ describe('стартовая страница', () => {
           return { name: el.getAttribute('aria-label') || el.textContent.trim(), outline: style.outlineStyle !== 'none' && parseFloat(style.outlineWidth) >= 2 };
         }));
       }
-      for (const name of ['Открыть проект «ИИ в работе с командой»', 'Открыть витрину BCREQ (mango)']) {
+      for (const name of ['Открыть проект «ИИ в работе с командой»', 'Открыть витрину Требования (MNG)']) {
         const item = seen.find((s) => s.name === name);
         assert.ok(item, `${name} не достижим с клавиатуры: ${JSON.stringify(seen)}`);
         assert.ok(item.outline, `${name}: нет видимого фокуса`);
@@ -172,7 +172,7 @@ describe('стартовая страница', () => {
 
   test('адаптивность: без горизонтальной прокрутки от 320 до 1920px', async () => {
     for (const width of [320, 390, 768, 1024, 1440, 1920]) {
-      for (const url of [BASE, `${BASE}projects/mango-bcreq/`, `${BASE}no-such-page`]) {
+      for (const url of [BASE, `${BASE}projects/mng-requirements/`, `${BASE}no-such-page`]) {
         const { page, close } = await open(url, { width });
         const scroll = await page.evaluate(() => document.documentElement.scrollWidth);
         await close();
@@ -237,19 +237,19 @@ describe('стартовая страница', () => {
 
 describe('адреса вглубь витрины и 404 (ГК-1)', () => {
   const cases = [
-    ['mango/ain-06', `${BASE}mango/#processes?step=AIN-06`],
-    ['mango/AIN-24/', `${BASE}mango/#processes?step=AIN-24`],
-    ['mango/%D1%88-3', `${BASE}mango/#processes?step=%D0%A8-3`],
-    ['mango/sh-0', `${BASE}mango/#processes?step=%D0%A8-0`],
-    ['mango/sh-v?track=system', `${BASE}mango/#processes?step=%D0%A8-%D0%92&track=system`],
-    ['mango/catalog', `${BASE}mango/#catalog`],
-    ['mango/glossary', `${BASE}mango/#glossary`],
+    ['mng/ain-06', `${BASE}mng/#processes?step=AIN-06`],
+    ['mng/AIN-24/', `${BASE}mng/#processes?step=AIN-24`],
+    ['mng/%D1%88-3', `${BASE}mng/#processes?step=%D0%A8-3`],
+    ['mng/sh-0', `${BASE}mng/#processes?step=%D0%A8-0`],
+    ['mng/sh-v?track=system', `${BASE}mng/#processes?step=%D0%A8-%D0%92&track=system`],
+    ['mng/catalog', `${BASE}mng/#catalog`],
+    ['mng/glossary', `${BASE}mng/#glossary`],
   ];
   for (const [deep, expected] of cases) {
     test(`${BASE}${deep} → ${decodeURIComponent(expected)}`, async () => {
       const { page, close } = await open(`${BASE}${deep}`);
       try {
-        await page.waitForURL((u) => u.pathname === `${BASE}mango/`);
+        await page.waitForURL((u) => u.pathname === `${BASE}mng/`);
         assert.equal(page.url().slice(origin.length), expected);
         const step = new URLSearchParams(new URL(page.url()).hash.split('?')[1] ?? '').get('step');
         if (step) {
@@ -263,7 +263,7 @@ describe('адреса вглубь витрины и 404 (ГК-1)', () => {
     });
   }
 
-  for (const missing of ['no-such-page', 'mango/no-such-step', 'mango/ain-06/extra', 'projects/nothing/']) {
+  for (const missing of ['no-such-page', 'mng/no-such-step', 'mng/ain-06/extra', 'projects/nothing/']) {
     test(`${BASE}${missing} — страница 404 со ссылками на проекты`, async () => {
       const { page, close } = await open(`${BASE}${missing}`);
       try {
@@ -271,7 +271,7 @@ describe('адреса вглубь витрины и 404 (ГК-1)', () => {
         assert.equal(new URL(page.url()).pathname, `${BASE}${missing}`);
         assert.match(await page.locator('h1').innerText(), /не найдена/);
         const hrefs = await page.locator('main a').evaluateAll((list) => list.map((a) => a.getAttribute('href')));
-        assert.deepEqual(hrefs, [BASE, `${BASE}projects/ai-team-management-program/`, `${BASE}mango/`]);
+        assert.deepEqual(hrefs, [BASE, `${BASE}projects/ai-team-management-program/`, `${BASE}mng/`]);
         const css = await page.evaluate(() => getComputedStyle(document.body).fontFamily);
         assert.match(css, /system-ui/, 'стили 404 не загрузились с абсолютного адреса');
       } finally {
@@ -288,15 +288,14 @@ describe('вход и выход (ФТ-3)', () => {
       await page.getByRole('link', { name: /Все проекты/ }).first().click();
       await page.waitForURL(`${origin}${BASE}`);
       await page.getByRole('link', { name: 'О витрине' }).click();
-      await page.waitForURL(`${origin}${BASE}projects/mango-bcreq/`);
-      assert.match(await page.locator('h1').innerText(), /BCREQ/);
+      await page.waitForURL(`${origin}${BASE}projects/mng-requirements/`);
+      assert.match(await page.locator('h1').innerText(), /Требования/);
       const text = await page.locator('main').innerText();
       assert.match(text, /v1\.0\.0/);
       assert.match(text, /0123456789abcdef0123456789abcdef01234567/);
-      const source = await page.locator('a[href^="https://github.com/example-owner/fixture-spoke"]').evaluateAll((list) => list.map((a) => a.rel));
-      assert.ok(source.length >= 1 && source.every((rel) => /nofollow/.test(rel) && /noopener/.test(rel)), JSON.stringify(source));
+      assert.equal(await page.locator('a[href*="example-owner/fixture-spoke"]').count(), 0);
       await page.locator('main').getByRole('link', { name: /Открыть/ }).first().click();
-      await page.waitForURL((u) => u.pathname === `${BASE}mango/`);
+      await page.waitForURL((u) => u.pathname === `${BASE}mng/`);
       await page.locator('#prompt-grid [data-copy-id]').first().waitFor();
       await page.locator('[data-deploy-home]').click();
       await page.waitForURL(`${origin}${BASE}`);

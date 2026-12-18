@@ -96,7 +96,7 @@ projects/ai-team-management-program/
 - `.github/workflows/pages.yml` — GitHub Actions читает workflow только из
   `.github/workflows/` в корне репозитория; он собирает и публикует весь сайт.
 - `scripts/build-site.mjs` в корне — сборка сайта целиком: стартовая страница (`hub/`),
-  эта брошюра, витрина BCREQ (`/mango/`, см. [`projects/mango-bcreq/`](../mango-bcreq/README.md)).
+  эта брошюра, витрина Требования (`/mng/`, см. [`projects/mng-requirements/`](../mng-requirements/README.md)).
 - `_site/` в корне — временный результат сборки, в git не попадает.
 
 ## Что проверяется

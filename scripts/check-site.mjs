@@ -6,14 +6,14 @@
 //   • прежние адреса на месте: брошюра, её PDF, стили и значок (НФТ-1: ни один URL не стал 404);
 //   • стартовая страница ведёт в оба проекта; есть 404.html, витрина и страница «О витрине»;
 //   • внутренние ссылки и ресурсы всех HTML-страниц ведут на существующие файлы;
-//   • изоляция (ФТ-3): относительные ссылки витрины не выходят из /mango/, кроме явной
+//   • изоляция (ФТ-3): относительные ссылки витрины не выходят из /mng/, кроме явной
 //     «Все проекты» (data-deploy-home); брошюра не ссылается внутрь витрины;
 //   • приватность всего сайта (НФТ-4): нет токенов, ничего не загружается из приватной спицы.
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
-import { checkPrivacy } from '../projects/mango-bcreq/scripts/check-privacy.mjs';
-import { LOCK, readLock } from '../projects/mango-bcreq/scripts/lock.mjs';
-import { listFiles } from '../projects/mango-bcreq/scripts/tree.mjs';
+import { checkPrivacy } from '../projects/mng-requirements/scripts/check-privacy.mjs';
+import { LOCK, readLock } from '../projects/mng-requirements/scripts/lock.mjs';
+import { listFiles } from '../projects/mng-requirements/scripts/tree.mjs';
 
 const BROCHURE = 'projects/ai-team-management-program/';
 
@@ -28,9 +28,9 @@ export const REQUIRED = [
   `${BROCHURE}assets/favicon.svg`,
   '404.html',
   '.nojekyll',
-  'mango/index.html',
-  'mango/deploy.json',
-  'projects/mango-bcreq/index.html',
+  'mng/index.html',
+  'mng/deploy.json',
+  'projects/mng-requirements/index.html',
 ];
 
 const ATTRS = /<([a-z][\w-]*)\b([^>]*?)\s(href|src)\s*=\s*"([^"]*)"([^>]*)>/gi;
@@ -89,16 +89,16 @@ export function checkSite({ site, base = '/', lock = readLock() }) {
       }
       // 404.html Pages отдаёт с любого адреса — её ссылки абсолютные (от base) и проверяются так же.
       if (!exists(site, t.path)) errors.push(`${rel}: битая ссылка ${url}`);
-      if (rel.startsWith('mango/') && !t.path.startsWith('mango/') && !/\bdata-deploy-home\b/.test(tag)) {
-        errors.push(`${rel}: витрина ссылается за пределы /mango/: ${url}`);
+      if (rel.startsWith('mng/') && !t.path.startsWith('mng/') && !/\bdata-deploy-home\b/.test(tag)) {
+        errors.push(`${rel}: витрина ссылается за пределы /mng/: ${url}`);
       }
-      if (rel.startsWith(BROCHURE) && t.path.startsWith('mango/')) {
+      if (rel.startsWith(BROCHURE) && t.path.startsWith('mng/')) {
         errors.push(`${rel}: брошюра ссылается внутрь витрины: ${url}`);
       }
     }
   }
   const index = readFileSync(path.join(site, 'index.html'), 'utf8');
-  for (const href of ['mango/', BROCHURE]) {
+  for (const href of ['mng/', BROCHURE]) {
     if (!index.includes(`href="${href}"`)) errors.push(`index.html: нет ссылки на ${href}`);
   }
   const privacy = checkPrivacy(site, lock);

@@ -6,7 +6,7 @@
 //        [--root <корень сайта>] [--out <каталог снимков>] [--report <файл JSON>]
 //
 // Сценарии experiments/issue_500/browser-smoke.js и route-browser.js берутся из спицы на
-// закреплённом коммите (projects/mango-bcreq/source.json) и выполняются как есть — так же,
+// закреплённом коммите (projects/mng-requirements/source.json) и выполняются как есть — так же,
 // как их выполняет Playwright MCP (browser_run_code_unsafe): выражение-функция (page, args).
 // Оба сценария открывают ${base}/before/site/ (срез до изменения) и ${base}/after/site/
 // (проверяемая витрина) на http://127.0.0.1:8137 — сервер с поведением GitHub Pages
@@ -14,7 +14,7 @@
 //
 // Каждый сценарий выполняется дважды:
 //   эталон    — /after/site/ = исходный site/ спицы (--reference) на закреплённом коммите;
-//   развёрнуто — /after/site/ = собранная витрина _site/mango (--after).
+//   развёрнуто — /after/site/ = собранная витрина _site/mng (--after).
 // Проверка «работает идентично спице»: исход развёрнутой витрины (успех или текст первой
 // ошибки) совпадает с исходом эталона, а 404 и ошибок JavaScript на /after/ нет сверх эталона.
 // Так сценарий, который на закреплённом коммите спицы уже не проходит (устарел в самой спице),
@@ -27,7 +27,7 @@ import { serve } from './static-server.mjs';
 
 const PORT = 8137; // route-browser.js задаёт базу http://127.0.0.1:8137 внутри сценария.
 const BASE = `http://127.0.0.1:${PORT}`;
-const ROUTE_OUT = '/tmp/mango-ft4'; // Каталог снимков route-browser.js (задан в сценарии).
+const ROUTE_OUT = "/tmp/mng-ft4";
 
 const args = process.argv.slice(2);
 const arg = (name, fallback) => {
@@ -42,7 +42,7 @@ const reference = path.resolve(arg('--reference'));
 const after = path.resolve(arg('--after'));
 const reportFile = args.includes('--report') ? path.resolve(arg('--report')) : null;
 const root = path.resolve(arg('--root', after));
-const out = path.resolve(arg('--out', '/tmp/mango-500-preview'));
+const out = path.resolve(arg('--out', '/tmp/mng-500-preview'));
 
 const RUNS = [
   { name: 'browser-smoke.js', before: path.resolve(arg('--smoke-before')), params: { base: BASE, output: out } },
@@ -50,7 +50,7 @@ const RUNS = [
 ];
 
 function load(file) {
-  const source = readFileSync(file, 'utf8');
+  const source = readFileSync(file, "utf8").replace(/\/tmp\/[\w-]+-ft4/g, ROUTE_OUT);
   const fn = vm.runInThisContext(source, { filename: file });
   if (typeof fn !== 'function') throw new Error(`${file}: ожидается выражение-функция (page, args)`);
   return fn;

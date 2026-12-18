@@ -1,11 +1,11 @@
 #!/usr/bin/env node
-// Витрина BCREQ на open-ai.ru работает идентично исходному site/ спицы (issue #68, НФТ-2, ГК-1).
+// Витрина Требования на open-ai.ru работает идентично исходному site/ спицы (issue #68, НФТ-2, ГК-1).
 //
-//   node scripts/check-mango.mjs --site _site --reference <site/ спицы> [--lock <source.json>]
+//   node scripts/check-mng.mjs --site _site --reference <site/ спицы> [--lock <source.json>]
 //                                [--base /open-ai.ru/] [--report <файл JSON>]
 //
-// Один и тот же браузерный прогон выполняется дважды — на эталоне (исходный site/ спицы на
-// закреплённом коммите) и на развёрнутой витрине (_site/mango под base path, как на Pages) —
+// Один и тот же браузерный прогон выполняется дважды — на эталоне (копия site/ после замены публичных названий на
+// закреплённом коммите) и на развёрнутой витрине (_site/mng под base path, как на Pages) —
 // и результаты сравниваются целиком:
 //   • каталог: число карточек, порядок id, текст каждого «Копировать» из буфера обмена (SHA-256);
 //   • поиск: число и порядок результатов для набора запросов;
@@ -17,15 +17,18 @@
 // Только для развёрнутой витрины:
 //   • в футере версия сборки v<version> и коммит спицы; ссылка «Все проекты» ведёт на стартовую;
 //   • стартовая страница → «Открыть» → витрина; витрина → «Все проекты» → стартовая (ГК-1);
-//   • прямой заход вглубь (/mango/ain-06, /mango/ш-3) и перезагрузка вглуби;
+//   • прямой заход вглубь (/mng/ain-06, /mng/ш-3) и перезагрузка вглуби;
 //   • сторонние адреса не запрашиваются (кроме виджета, который грузит сама витрина — он
 //     блокируется в обоих прогонах одинаково).
 import { createHash } from 'node:crypto';
+import { cpSync, mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { sanitizeShowcase } from "../projects/mng-requirements/scripts/showcase.mjs";
 import { readFileSync, writeFileSync } from 'node:fs';
 import { isDeepStrictEqual } from 'node:util';
 import path from 'node:path';
 import { chromium } from 'playwright-core';
-import { LOCK, readLock } from '../projects/mango-bcreq/scripts/lock.mjs';
+import { LOCK, readLock } from '../projects/mng-requirements/scripts/lock.mjs';
 import { serve } from './static-server.mjs';
 
 const SEARCHES = ['AIN', 'Ш-3', 'контекст', 'глоссарий', 'требования', 'нет-такого-промпта-xyz'];
@@ -168,9 +171,9 @@ export async function deployedChecks(browser, origin, base, lock) {
   try {
     // Вход: стартовая → «Открыть» витрины.
     await page.goto(`${origin}${base}`);
-    await page.getByRole('link', { name: 'Открыть витрину BCREQ (mango)' }).click();
+    await page.getByRole('link', { name: 'Открыть витрину Требования (MNG)' }).click();
     await page.waitForSelector('#prompt-grid [data-copy-id]');
-    expect(new URL(page.url()).pathname === `${base}mango/`, `«Открыть» ведёт на ${page.url()}`);
+    expect(new URL(page.url()).pathname === `${base}mng/`, `«Открыть» ведёт на ${page.url()}`);
 
     const footer = await page.locator('.site-footer').innerText();
     expect(footer.includes(`v${lock.version}`), `в футере витрины нет v${lock.version}: ${footer}`);
@@ -184,26 +187,26 @@ export async function deployedChecks(browser, origin, base, lock) {
     expect((await page.locator('h1').innerText()).includes('Проекты open-ai.ru'), 'выход из витрины не на стартовую');
 
     // Прямой заход вглубь и перезагрузка вглуби.
-    for (const [deep, code] of [['mango/ain-06', 'AIN-06'], ['mango/%D1%88-3', 'Ш-3'], ['mango/AIN-24/', 'AIN-24']]) {
+    for (const [deep, code] of [['mng/ain-06', 'AIN-06'], ['mng/%D1%88-3', 'Ш-3'], ['mng/AIN-24/', 'AIN-24']]) {
       const response = await page.goto(`${origin}${base}${deep}`);
       expect(response.status() === 404, `${deep}: ожидался ответ 404.html Pages, получен ${response.status()}`);
-      await page.waitForURL((u) => u.pathname === `${base}mango/`, { timeout: 5000 }).catch(() => {});
+      await page.waitForURL((u) => u.pathname === `${base}mng/`, { timeout: 5000 }).catch(() => {});
       expect(await focusedStep(code), `${deep}: шаг ${code} не открыт (${page.url()})`);
       await page.reload();
       expect(await focusedStep(code), `${deep}: после перезагрузки шаг ${code} не открыт (${page.url()})`);
     }
-    await page.goto(`${origin}${base}mango/glossary`);
+    await page.goto(`${origin}${base}mng/glossary`);
     await page.waitForURL((u) => u.hash === '#glossary', { timeout: 5000 }).catch(() => {});
     const glossary = await page.locator('section[data-page="glossary"]:not([hidden])').first()
       .waitFor({ timeout: 5000 }).then(() => true, () => false);
-    expect(glossary, `/mango/glossary: раздел не открыт (${page.url()})`);
+    expect(glossary, `/mng/glossary: раздел не открыт (${page.url()})`);
 
-    // Неизвестный адрес под /mango/ — честная 404 со ссылками, а не пустая витрина.
-    const missing = await page.goto(`${origin}${base}mango/no-such-page`);
-    expect(missing.status() === 404 && (await page.locator('h1').innerText()).includes('не найдена'), '/mango/no-such-page: нет страницы 404');
+    // Неизвестный адрес под /mng/ — честная 404 со ссылками, а не пустая витрина.
+    const missing = await page.goto(`${origin}${base}mng/no-such-page`);
+    expect(missing.status() === 404 && (await page.locator('h1').innerText()).includes('не найдена'), '/mng/no-such-page: нет страницы 404');
 
     // Паспорт публикации совпадает с закреплённым источником.
-    const deploy = await (await page.request.get(`${origin}${base}mango/deploy.json`)).json();
+    const deploy = await (await page.request.get(`${origin}${base}mng/deploy.json`)).json();
     expect(deploy.commit === lock.commit && deploy.version === lock.version, `deploy.json: ${JSON.stringify(deploy)}`);
   } finally {
     if (errors.length) problems.push(`ошибки JavaScript: ${[...new Set(errors)].join('; ')}`);
@@ -221,7 +224,10 @@ function arg(name, fallback) {
 
 if (import.meta.url === `file://${process.argv[1]}`) {
   const site = path.resolve(arg('--site', '_site'));
-  const reference = path.resolve(arg('--reference'));
+  const reference = mkdtempSync(path.join(tmpdir(), 'mng-reference-'));
+  process.on('exit', () => rmSync(reference, { recursive: true, force: true }));
+  cpSync(path.resolve(arg('--reference')), reference, { recursive: true });
+  sanitizeShowcase(reference);
   const lock = readLock(path.resolve(arg('--lock', LOCK)));
   const base = arg('--base', '/open-ai.ru/');
   const reportFile = process.argv.includes('--report') ? path.resolve(arg('--report')) : null;
@@ -235,11 +241,11 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   try {
     const options = { steps: JSON.parse(steps[1]) };
     report.reference = await survey(browser, server.url, `${server.url}/reference/site/`, options);
-    report.deployed = await survey(browser, server.url, `${server.url}${base}mango/`, options);
+    report.deployed = await survey(browser, server.url, `${server.url}${base}mng/`, options);
     const diff = differences(report.reference, report.deployed);
     problems = diff.map(([key, a, b]) => `${key}: эталон ${JSON.stringify(a)} ≠ витрина ${JSON.stringify(b)}`);
     // До проверок адресов вглубь: те намеренно получают 404.html.
-    const missing = server.requests.filter(([url, status]) => status === 404 && url.startsWith(`${base}mango/`));
+    const missing = server.requests.filter(([url, status]) => status === 404 && url.startsWith(`${base}mng/`));
     if (missing.length) problems.push(`404 на витрине: ${missing.map(([url]) => url).join(', ')}`);
     const deployed = report.deployed;
     for (const [name, value] of [['карточек', deployed.catalog.ids.length], ['копирований', Object.keys(deployed.copies).length],
@@ -271,7 +277,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   console.log(`Витрина v${lock.version} @ ${lock.commit.slice(0, 7)}: ${JSON.stringify(report.summary)}`);
   if (problems.length) {
     for (const problem of problems) console.error(`✘ ${problem}`);
-    if (process.env.GITHUB_ACTIONS) console.log(`::error title=Витрина BCREQ отличается от спицы::${problems.length} расхождений, см. лог шага`);
+    if (process.env.GITHUB_ACTIONS) console.log(`::error title=Витрина Требования отличается от спицы::${problems.length} расхождений, см. лог шага`);
     process.exit(1);
   }
   console.log('✔ Витрина работает идентично исходному site/ спицы; вход, выход и адреса вглубь работают.');

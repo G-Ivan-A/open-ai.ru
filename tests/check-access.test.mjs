@@ -4,10 +4,10 @@ import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 import { describe, test } from 'node:test';
 import { ROOT } from '../scripts/build-site.mjs';
-import { AccessError, checkAccess } from '../projects/mango-bcreq/scripts/check-access.mjs';
-import { readLock } from '../projects/mango-bcreq/scripts/lock.mjs';
+import { AccessError, checkAccess } from '../projects/mng-requirements/scripts/check-access.mjs';
+import { readLock } from '../projects/mng-requirements/scripts/lock.mjs';
 
-const lock = readLock(path.join(ROOT, 'projects/mango-bcreq/tests/fixture/source.json'));
+const lock = readLock(path.join(ROOT, 'projects/mng-requirements/tests/fixture/source.json'));
 const TOKEN = `github_pat_${'T'.repeat(40)}`;
 
 // Поддельный fetch: ответы по фрагменту адреса; запоминает запросы.
@@ -58,7 +58,7 @@ describe('checkAccess', () => {
   for (const status of [401, 403, 404]) {
     test(`секрет не задан, репозиторий приватный (${status}) — причина и что сделать`, async () => {
       const { fetchImpl } = fakeFetch({ '/commits/': { status } });
-      await rejects(checkAccess({ token: '', lock, fetchImpl }), /недоступен без токена.*секрет MANGO_SITE_TOKEN.*Contents — Read-only/);
+      await rejects(checkAccess({ token: '', lock, fetchImpl }), /недоступен без токена.*секрет MNG_SITE_TOKEN.*Contents — Read-only/);
     });
   }
 
@@ -66,7 +66,7 @@ describe('checkAccess', () => {
     [401, /недействителен: токен отозван, истёк/],
     [403, /не даёт доступа.*\(403\)/],
     [429, /исчерпан лимит/],
-    [404, /не виден с токеном MANGO_SITE_TOKEN \(404/],
+    [404, /не виден с токеном MNG_SITE_TOKEN \(404/],
     [422, /Коммит 0123456789abcdef0123456789abcdef01234567 не найден/],
     [500, /GitHub API ответил 500/],
   ];
@@ -92,14 +92,14 @@ describe('checkAccess', () => {
   test('CLI: несуществующий lock-файл — код 1 и аннотация ::error с причиной', () => {
     let failure;
     try {
-      execFileSync(process.execPath, ['projects/mango-bcreq/scripts/check-access.mjs', '--lock', 'no-such-source.json'], {
-        cwd: ROOT, env: { PATH: process.env.PATH, GITHUB_ACTIONS: 'true', MANGO_SITE_TOKEN: '' }, encoding: 'utf8', stdio: 'pipe',
+      execFileSync(process.execPath, ['projects/mng-requirements/scripts/check-access.mjs', '--lock', 'no-such-source.json'], {
+        cwd: ROOT, env: { PATH: process.env.PATH, GITHUB_ACTIONS: 'true', MNG_SITE_TOKEN: '' }, encoding: 'utf8', stdio: 'pipe',
       });
     } catch (error) {
       failure = error;
     }
     assert.ok(failure, 'ожидался ненулевой код выхода');
     assert.equal(failure.status, 1);
-    assert.match(failure.stderr, /^::error title=Нет доступа к витрине BCREQ::/);
+    assert.match(failure.stderr, /^::error title=Нет доступа к витрине Требования::/);
   });
 });

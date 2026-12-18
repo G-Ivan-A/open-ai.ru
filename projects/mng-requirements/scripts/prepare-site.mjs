@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// Подготовка витрины BCREQ к публикации в /mango/ (issue #68).
+// Подготовка витрины Требования к публикации в /mng/ (issue #68).
 //
-//   node scripts/prepare-site.mjs --source <site/ спицы> --out <_site/mango> [--lock source.json]
+//   node scripts/prepare-site.mjs --source <site/ спицы> --out <_site/mng> [--lock source.json]
 //
 // 1. Сверка (fail-closed, ГК-2/НФТ-5): отпечаток --source совпадает с tree в source.json,
 //    версия в index.html — с version. Иначе публикации нет: ошибка с причиной.
@@ -18,6 +18,7 @@ import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } fr
 import path from 'node:path';
 import { checkPrivacy } from './check-privacy.mjs';
 import { LOCK, readLock } from './lock.mjs';
+import { sanitizeShowcase } from './showcase.mjs';
 import { treeHash } from './tree.mjs';
 
 export class SourceError extends Error {}
@@ -68,7 +69,7 @@ export function patchApp(js, { v }) {
 }
 
 export function patchGate(js) {
-  return replaceCounted(js, /const HOME_URL = "[^"]*";/g, 'const HOME_URL = baseUrl.href; // open-ai.ru: главная витрины — /mango/',
+  return replaceCounted(js, /const HOME_URL = "[^"]*";/g, 'const HOME_URL = baseUrl.href; // open-ai.ru: главная витрины — /mng/',
     1, 'gate.js: HOME_URL');
 }
 
@@ -96,6 +97,7 @@ export function prepare({ source, out, lock = readLock() }) {
   rmSync(out, { recursive: true, force: true });
   mkdirSync(path.dirname(out), { recursive: true });
   cpSync(source, out, { recursive: true });
+  sanitizeShowcase(out);
   const edit = (rel, fn) => {
     const file = path.join(out, rel);
     writeFileSync(file, fn(readFileSync(file, 'utf8')));
@@ -132,7 +134,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     console.log(`✔ Витрина: ${result.out} — источник ${result.source.sha256} (${result.source.files} файлов), `
       + `вывод ${result.output.sha256} (${result.output.files} файлов)`);
   } catch (error) {
-    const title = error instanceof SourceError ? 'Витрина BCREQ не опубликована' : 'Ошибка сборки витрины';
+    const title = error instanceof SourceError ? 'Витрина Требования не опубликована' : 'Ошибка сборки витрины';
     console.error(process.env.GITHUB_ACTIONS ? `::error title=${title}::${error.message.replaceAll('\n', '%0A')}` : `✘ ${title}: ${error.message}`);
     process.exit(1);
   }

@@ -34,11 +34,11 @@ Phase 0: Planning & Vision
 - [projects/ai-team-management-program/](projects/ai-team-management-program/README.md) —
   цифровая брошюра корпоративной программы «ИИ в работе с командой»
   (сборка на Node) и её PDF-версия `brochure.pdf`.
-- [projects/mango-bcreq/](projects/mango-bcreq/README.md) — витрина BCREQ (mango):
-  промпты и стандарты подготовки спецификации бизнес-требований. Мастер — публичный
-  репозиторий `G-Ivan-A/mango_ba_prompts`; витрина публикуется в изолированном
-  разделе `/mango/` на зафиксированном коммите, страница описания —
-  `/projects/mango-bcreq/`.
+- [projects/mng-requirements/](projects/mng-requirements/README.md) — витрина Требования (MNG):
+  промпты и стандарты подготовки спецификации бизнес-требований. Мастер — приватный
+  репозиторий промптов; витрина публикуется в изолированном
+  разделе `/mng/` на зафиксированном коммите, страница описания —
+  `/projects/mng-requirements/`.
 
 ## Governance
 
@@ -57,9 +57,9 @@ Phase 0: Planning & Vision
 - `src/.gitkeep` — placeholder для будущего кода.
 - `package.json`, `scripts/` — сборка и проверка сайта (Node, без Jekyll):
   - `build-site.mjs` — собирает `_site/`: стартовая страница, `404.html`, брошюра,
-    витрина в `mango/` и страница «О витрине»;
+    витрина в `mng/` и страница «О витрине»;
   - `check-site.mjs` — ссылки, изоляция разделов, приватность, кэш-параметры ресурсов;
-  - `check-mango.mjs` — витрина в браузере: эталонный `site/` спицы и развёрнутая
+  - `check-mng.mjs` — витрина в браузере: эталонный `site/` спицы и развёрнутая
     копия должны вести себя одинаково;
   - `run-spoke-scenarios.mjs` — Playwright-сценарии самой спицы на развёрнутой витрине;
   - `static-server.mjs` — локальный сервер с поведением GitHub Pages (`404.html`).
@@ -75,27 +75,27 @@ Phase 0: Planning & Vision
 
 Владелец репозитория выполняет один раз, по порядку:
 
-1. **Секрет `MANGO_SITE_TOKEN` — только если `mango_ba_prompts` приватный.** Сейчас
-   репозиторий публичный, и сборка читает его без токена. Если он станет приватным:
+1. **Секреты Actions для приватной спицы.** В `MNG_SITE_REPOSITORY` укажите полное имя
+   репозитория (`owner/repo`), в `MNG_SITE_TOKEN` —
    fine-grained personal access token, Resource owner — `G-Ivan-A`, Repository access —
-   только `mango_ba_prompts`, Permissions — Contents: Read-only; добавить в Settings →
+   только репозиторий промптов, Permissions — Contents: Read-only; добавить в Settings →
    Secrets and variables → Actions → New repository secret. Если спица недоступна,
    сборка `main` останавливается с причиной (ГК-2), ничего не публикуется.
 2. **Источник Pages.** Settings → Pages → Build and deployment → Source:
    **GitHub Actions** (вместо «Deploy from a branch»). Пока источник — ветка, workflow
    не публикует и сообщает об этом ошибкой.
 3. **Публикация.** Слияние в `main` или Actions → «Pages — open-ai.ru» → Run workflow.
-   После публикации workflow сверяет `mango/deploy.json` с ожидаемыми версией и
+   После публикации workflow сверяет `mng/deploy.json` с ожидаемыми версией и
    коммитом и проверяет коды ответа основных адресов.
 
 Если секрет задан, срок действия токена ограничен: перед истечением выпустить новый и заменить значение
-секрета. Обновление версии витрины — см. [projects/mango-bcreq/README.md](projects/mango-bcreq/README.md#переход-на-новую-версию-спицы).
+секрета. Обновление версии витрины — см. [projects/mng-requirements/README.md](projects/mng-requirements/README.md#переход-на-новую-версию-спицы).
 
 ### Локально
 
 ```sh
 npm ci
-npm run build -- --mango-source <путь к site/ спицы> --base-path /open-ai.ru/
+npm run build -- --mng-source <путь к site/ спицы> --base-path /open-ai.ru/
 npm run check -- --site _site --base /open-ai.ru/
 npm test
 npm run serve -- --base /open-ai.ru/   # http://127.0.0.1:8137/open-ai.ru/

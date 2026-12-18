@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>О витрине Требования (MNG) — open-ai.ru</title>
+  <meta name="description" content="Что такое витрина Требования (MNG), откуда она берётся и какая версия опубликована на open-ai.ru.">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#14233d">
+  <link rel="icon" href="{{asset:assets/favicon.svg}}" type="image/svg+xml">
+  <link rel="stylesheet" href="{{asset:assets/hub.css}}">
+</head>
+<body>
+  <a class="skip-link" href="#main">К описанию</a>
+  <header class="hero">
+    <div class="container">
+      <p class="crumbs"><a href="../../">Все проекты</a></p>
+      <h1 class="hero__title">О витрине Требования (MNG)</h1>
+      <p class="hero__lead">Витрина промптов и стандартов для подготовки спецификации бизнес-требований: каталог промптов, шаги процесса Ш-0 → AIN-01…24 → Ш-3…Ш-В, стандарты и справочник терминов.</p>
+    </div>
+  </header>
+  <main id="main" class="page">
+    <div class="container">
+      <div class="page__body">
+        <h2>Открыть витрину</h2>
+        <p><a class="button" href="../../mng/" aria-label="Открыть витрину Требования (MNG)">Открыть</a></p>
+
+        <h2>Опубликованная версия</h2>
+        <dl>
+          <dt>Версия сборки</dt>
+          <dd>v{{mng.version}}</dd>
+          <dt>Коммит репозитория-источника</dt>
+          <dd><code>{{mng.commit}}</code></dd>
+          <dt>Файлов в сборке</dt>
+          <dd>{{mng.files}} (SHA-256 дерева <code>{{mng.tree}}</code>)</dd>
+          <dt>Паспорт публикации</dt>
+          <dd><a href="../../mng/deploy.json">mng/deploy.json</a></dd>
+        </dl>
+
+        <h2>Откуда берётся витрина</h2>
+        <p>Мастер промптов, стандартов и норм — репозиторий промптов. Он приватный: тексты промптов редактируются только там, а open-ai.ru — хостинг уже собранной витрины. При публикации сайта workflow open-ai.ru по токену только для чтения забирает каталог <code>site/</code> строго на зафиксированном коммите, сверяет SHA-256 всех файлов и только после этого выкладывает витрину в раздел <code>/mng/</code>. Если доступа нет или сборка не совпадает, публикация останавливается — пустая или битая витрина не выкладывается.</p>
+      </div>
+    </div>
+  </main>
+  <footer class="site-footer">
+    <div class="container">
+      <p><a href="../../">Все проекты open-ai.ru</a></p>
+    </div>
+  </footer>
+</body>
+</html>
