@@ -229,9 +229,10 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   cpSync(path.resolve(arg('--reference', FIXTURE_SITE)), reference, { recursive: true });
   sanitizeShowcase(reference);
   const lock = readLock(path.resolve(arg('--lock', LOCK)));
-  const base = arg('--base', process.argv.includes('--reference') ? '/open-ai.ru/' : '/');
+  const redirect = readFileSync(path.join(site, '404.html'), 'utf8');
+  const base = arg('--base', JSON.parse(redirect.match(/var BASE = (.*?);/)?.[1] ?? '"/open-ai.ru/"'));
   const reportFile = process.argv.includes('--report') ? path.resolve(arg('--report')) : null;
-  const steps = readFileSync(path.join(site, '404.html'), 'utf8').match(/var STEPS = (\[.*?\]);/);
+  const steps = redirect.match(/var STEPS = (\[.*?\]);/);
   if (!steps) throw new Error('404.html: нет списка шагов витрины');
 
   const server = await serve({ root: site, base, mounts: [['/reference/site/', reference]] });
