@@ -35,9 +35,7 @@ Phase 0: Planning & Vision
   цифровая брошюра корпоративной программы «ИИ в работе с командой»
   (сборка на Node) и её PDF-версия `brochure.pdf`.
 - [projects/mng-requirements/](projects/mng-requirements/README.md) — витрина Требования (MNG):
-  промпты и стандарты подготовки спецификации бизнес-требований. Мастер — приватный
-  репозиторий промптов; витрина публикуется в изолированном
-  разделе `/mng/` на зафиксированном коммите, страница описания —
+  промпты и стандарты хранятся в локальном каталоге `site/` и публикуются в `/mng/`. Страница описания —
   `/projects/mng-requirements/`.
 
 ## Governance
@@ -59,49 +57,33 @@ Phase 0: Planning & Vision
   - `build-site.mjs` — собирает `_site/`: стартовая страница, `404.html`, брошюра,
     витрина в `mng/` и страница «О витрине»;
   - `check-site.mjs` — ссылки, изоляция разделов, приватность, кэш-параметры ресурсов;
-  - `check-mng.mjs` — витрина в браузере: эталонный `site/` спицы и развёрнутая
-    копия должны вести себя одинаково;
-  - `run-spoke-scenarios.mjs` — Playwright-сценарии самой спицы на развёрнутой витрине;
+  - `test-showcase.mjs` — проверка каталога, копирования, поиска, фильтров и маршрутов в Chrome;
   - `static-server.mjs` — локальный сервер с поведением GitHub Pages (`404.html`).
-- `tests/` — `npm test`: конвейер витрины на публичной тестовой витрине, проверка
-  доступа (ГК-2), стартовая страница и `404.html` в браузере.
-- `.github/workflows/pages.yml` — единый workflow для pull request и `main`:
-  выбор тестовой витрины или загрузка `site/` по токену, сборка, `brochure.pdf`
-  (Puppeteer), все проверки и, для `main`, публикация на GitHub Pages с проверкой
-  опубликованной версии. В pull request без доступа к секрету сборка и проверки идут на
-  тестовой витрине, публикации нет.
+- `npm test` проверяет сборку из локальных файлов, ссылки, стартовую страницу и маршруты.
+- `.github/workflows/pages.yml` собирает сайт и PDF, запускает проверки в PR и публикует только из `main`.
 
 ## Публикация сайта: однократная настройка
 
 Владелец репозитория выполняет один раз, по порядку:
 
-1. **Необязательно, только для приватной спицы.** Без токена публикуется тестовая витрина. В `MNG_SITE_REPOSITORY` укажите полное имя
-   репозитория (`owner/repo`), в `MNG_SITE_TOKEN` —
-   fine-grained personal access token, Resource owner — `G-Ivan-A`, Repository access —
-   только репозиторий промптов, Permissions — Contents: Read-only; добавить в Settings →
-   Secrets and variables → Actions → New repository secret. Если токен задан и спица недоступна,
-   сборка `main` останавливается с причиной (ГК-2), ничего не публикуется.
-2. **Источник Pages.** Settings → Pages → Build and deployment → Source:
+1. **Источник Pages.** Settings → Pages → Build and deployment → Source:
    **GitHub Actions** (вместо «Deploy from a branch»). Пока источник — ветка, workflow
    не публикует и сообщает об этом ошибкой.
-3. **Публикация.** Слияние в `main` или Actions → «Pages — open-ai.ru» → Run workflow.
-   После публикации workflow сверяет `mng/deploy.json` с ожидаемыми версией и
-   коммитом и проверяет коды ответа основных адресов.
-
-Если секрет задан, срок действия токена ограничен: перед истечением выпустить новый и заменить значение
-секрета. Обновление версии витрины — см. [projects/mng-requirements/README.md](projects/mng-requirements/README.md#переход-на-новую-версию-спицы).
+2. **Публикация.** Слияние в `main` или Actions → «Pages — open-ai.ru» → Run workflow.
+   После публикации workflow проверяет отпечаток `mng/deploy.json` и коды ответа основных адресов.
 
 ### Локально
 
 ```sh
 npm ci
+npm ci --prefix projects/ai-team-management-program
 npm run build -- --base-path /open-ai.ru/
 npm run check -- --site _site --base /open-ai.ru/
 npm test
+node scripts/test-showcase.mjs
 npm run serve -- --base /open-ai.ru/   # http://127.0.0.1:8137/open-ai.ru/
 ```
 
-Брошюре нужны свои зависимости: `cd projects/ai-team-management-program && npm ci`.
 
 ---
 **Версия:** 0.1  

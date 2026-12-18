@@ -2,8 +2,7 @@
 # «ИИ в работе с командой» (/projects/ai-team-management-program/) и витрина Требования (/mng/).
 # Один стек — Node и статический HTML/JS (НФТ-3); Jekyll не используется.
 #
-# Без MNG_SITE_TOKEN используется tests/fixture, с токеном — MNG_SITE_REPOSITORY.
-# Публикация только из main после проверок выбранного источника.
+# Публикация только из main после проверок.
 name: Pages — open-ai.ru
 
 on:
@@ -59,7 +58,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     outputs:
-      expected: ${{ steps.lock.outputs.version }} ${{ steps.lock.outputs.commit }}
+      expected: ${{ steps.showcase.outputs.digest }}
     env:
       BASE_PATH: ${{ needs.source.outputs.base_path }}
     steps:
@@ -84,69 +83,11 @@ jobs:
           npm ci
           npm ci --prefix "$BROCHURE"
 
-      - name: Select showcase mode and check access
-        id: access
-        env:
-          MNG_SITE_TOKEN: ${{ secrets.MNG_SITE_TOKEN }}
-          MNG_SITE_REPOSITORY: ${{ secrets.MNG_SITE_REPOSITORY }}
-        run: node projects/mng-requirements/scripts/check-access.mjs --github-output
-
-      - name: Read selected showcase source
-        id: lock
-        run: node projects/mng-requirements/scripts/lock.mjs --lock "${{ steps.access.outputs.lock }}" --github-output
-
-      - name: Fetch showcase site/ at the pinned commit
-        if: steps.access.outputs.mode == 'spoke'
-        uses: actions/checkout@v7
-        with:
-          repository: ${{ secrets.MNG_SITE_REPOSITORY }}
-          ref: ${{ steps.lock.outputs.commit }}
-          token: ${{ secrets.MNG_SITE_TOKEN || github.token }}
-          path: .spoke/main
-          persist-credentials: false
-          sparse-checkout: |
-            ${{ steps.lock.outputs.path }}
-            ${{ steps.lock.outputs.scenarios-path }}
-
-      - name: Fetch scenario baselines (browser-smoke.js)
-        if: steps.access.outputs.mode == 'spoke'
-        uses: actions/checkout@v7
-        with:
-          repository: ${{ secrets.MNG_SITE_REPOSITORY }}
-          ref: ${{ steps.lock.outputs.before-browser-smoke }}
-          token: ${{ secrets.MNG_SITE_TOKEN || github.token }}
-          path: .spoke/smoke
-          persist-credentials: false
-          sparse-checkout: ${{ steps.lock.outputs.path }}
-
-      - name: Fetch scenario baselines (route-browser.js)
-        if: steps.access.outputs.mode == 'spoke'
-        uses: actions/checkout@v7
-        with:
-          repository: ${{ secrets.MNG_SITE_REPOSITORY }}
-          ref: ${{ steps.lock.outputs.before-route-browser }}
-          token: ${{ secrets.MNG_SITE_TOKEN || github.token }}
-          path: .spoke/route
-          persist-credentials: false
-          sparse-checkout: ${{ steps.lock.outputs.path }}
-
-      - name: Select showcase source
-        id: mng
-        env:
-          MODE: ${{ steps.access.outputs.mode }}
-          SPOKE_PATH: ${{ steps.lock.outputs.path }}
-        run: |
-          if [ "$MODE" = "spoke" ]; then
-            echo "source=.spoke/main/${SPOKE_PATH}" >> "$GITHUB_OUTPUT"
-          else
-            echo "source=projects/mng-requirements/tests/fixture/site" >> "$GITHUB_OUTPUT"
-          fi
-
-      # Содержимое site/ сверяется с отпечатком из source.json до сборки; расхождение — отказ.
       - name: Build site
+        id: showcase
         run: |
-          node scripts/build-site.mjs --mng-source "${{ steps.mng.outputs.source }}" \
-            --mng-lock "${{ steps.access.outputs.lock }}" --base-path "$BASE_PATH" --out _site
+          node scripts/build-site.mjs --base-path "$BASE_PATH" --out _site
+          echo "digest=$(sha256sum _site/mng/deploy.json | cut -d" " -f1)" >> "$GITHUB_OUTPUT"
 
       # brochure.pdf из репозитория публикуется как есть (повторная публикация побайтово та же),
       # если он соответствует content/*.md; иначе печатается заново из этой сборки.
@@ -168,28 +109,15 @@ jobs:
           python3 "$BROCHURE/tests/check_site.py" --site "_site/$BROCHURE" --require-pdf
 
       - name: Check site (old URLs, links, isolation, privacy)
-        run: node scripts/check-site.mjs --site _site --base "$BASE_PATH" --lock "${{ steps.access.outputs.lock }}"
+        run: node scripts/check-site.mjs --site _site --base "$BASE_PATH"
 
       - name: Unit and browser tests
         run: npm test
 
-      - name: Showcase works identically to the spoke (browser)
+      - name: Test local showcase in Chrome
         run: |
           mkdir -p reports
-          node scripts/check-mng.mjs --site _site --reference "${{ steps.mng.outputs.source }}" \
-            --lock "${{ steps.access.outputs.lock }}" --base "$BASE_PATH" --report reports/check-mng.json
-
-      - name: Spoke Playwright scenarios on the deployed showcase
-        if: steps.access.outputs.mode == 'spoke'
-        env:
-          SPOKE_PATH: ${{ steps.lock.outputs.path }}
-          SCENARIOS: ${{ steps.lock.outputs.scenarios-path }}
-        run: |
-          node scripts/run-spoke-scenarios.mjs --scenarios ".spoke/main/$SCENARIOS" \
-            --reference ".spoke/main/$SPOKE_PATH" --after _site/mng \
-            --smoke-before ".spoke/smoke/$SPOKE_PATH" --route-before ".spoke/route/$SPOKE_PATH" \
-            --out "$RUNNER_TEMP/scenarios" --report reports/spoke-scenarios.json
-
+          node scripts/test-showcase.mjs --site _site --base "$BASE_PATH" --report reports/showcase.json
       - name: Site fingerprint
         run: |
           node --input-type=module -e "
@@ -240,7 +168,6 @@ jobs:
         id: deployment
         uses: actions/deploy-pages@v5
 
-      # Опубликованный сайт отдаёт новую сборку: версия и коммит витрины совпадают с source.json.
       - name: Check published site
         env:
           PAGE_URL: ${{ steps.deployment.outputs.page_url }}
@@ -249,7 +176,7 @@ jobs:
           expected="$EXPECTED"
           for attempt in $(seq 1 20); do
             got="$(curl -fsS -H 'Cache-Control: no-cache' "${PAGE_URL}mng/deploy.json?run=${GITHUB_RUN_ID}-${attempt}" \
-              | node -e 'let s = ""; process.stdin.on("data", (d) => s += d).on("end", () => { try { const d = JSON.parse(s); console.log(d.version + " " + d.commit) } catch { console.log("") } })')" || got=""
+              | sha256sum | cut -d" " -f1)" || got=""
             if [ "$got" = "$expected" ]; then break; fi
             echo "Попытка ${attempt}: опубликовано «${got:-—}», ожидается «${expected}»"
             sleep 15

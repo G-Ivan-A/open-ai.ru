@@ -1,5 +1,5 @@
 // Стартовая страница, 404 и страница «О витрине» в браузере (issue #68: ФТ-1, ФТ-3, ФТ-5, ФТ-6, НФТ-6, ГК-1).
-// Сайт собирается из тестовой витрины (projects/mng-requirements/tests/fixture) под base path /open-ai.ru/,
+// Проверяем локальную витрину под base path /open-ai.ru/,
 // как на GitHub Pages; нужен Chrome (CHROME_PATH или установленный канал chrome).
 import assert from 'node:assert/strict';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
@@ -7,10 +7,9 @@ import os from 'node:os';
 import path from 'node:path';
 import { after, before, describe, test } from 'node:test';
 import { build, ROOT } from '../scripts/build-site.mjs';
-import { launch } from '../scripts/check-mng.mjs';
+import { launch } from '../scripts/test-showcase.mjs';
 import { serve } from '../scripts/static-server.mjs';
 
-const FIXTURE = path.join(ROOT, 'projects/mng-requirements/tests/fixture');
 const BASE = '/open-ai.ru/';
 let tmp;
 let server;
@@ -19,7 +18,7 @@ let origin;
 
 before(async () => {
   tmp = mkdtempSync(path.join(os.tmpdir(), 'open-ai-hub-'));
-  build({ out: tmp, basePath: BASE, mngSource: path.join(FIXTURE, 'site'), mngLock: path.join(FIXTURE, 'source.json') });
+  build({ out: tmp, basePath: BASE });
   server = await serve({ root: tmp, base: BASE });
   origin = server.url;
   browser = await launch();
@@ -291,12 +290,10 @@ describe('вход и выход (ФТ-3)', () => {
       await page.waitForURL(`${origin}${BASE}projects/mng-requirements/`);
       assert.match(await page.locator('h1').innerText(), /Требования/);
       const text = await page.locator('main').innerText();
-      assert.match(text, /v1\.0\.0/);
-      assert.match(text, /0123456789abcdef0123456789abcdef01234567/);
-      assert.equal(await page.locator('a[href*="example-owner/fixture-spoke"]').count(), 0);
+      assert.ok(text.includes("v2.9.6"));
       await page.locator('main').getByRole('link', { name: /Открыть/ }).first().click();
       await page.waitForURL((u) => u.pathname === `${BASE}mng/`);
-      await page.locator('#prompt-grid [data-copy-id]').first().waitFor();
+      await page.locator('#prompt-grid [data-copy-id]').first().waitFor({ state: "attached" });
       await page.locator('[data-deploy-home]').click();
       await page.waitForURL(`${origin}${BASE}`);
     } finally {
