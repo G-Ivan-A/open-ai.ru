@@ -103,3 +103,20 @@ describe('checkAccess', () => {
     assert.match(failure.stderr, /^::error title=Нет доступа к витрине Требования::/);
   });
 });
+
+test('CLI без токена выбирает тестовую витрину без обращения к спице', () => {
+  const output = execFileSync(process.execPath, ['projects/mng-requirements/scripts/check-access.mjs'], {
+    cwd: ROOT, env: { MNG_SITE_TOKEN: '' }, encoding: 'utf8',
+  });
+  assert.match(output, /Режим: тестовый/);
+});
+
+test('CLI с токеном требует адрес спицы и не переключается на пример', () => {
+  assert.throws(() => execFileSync(process.execPath, ['projects/mng-requirements/scripts/check-access.mjs'], {
+    cwd: ROOT, env: { MNG_SITE_TOKEN: TOKEN }, encoding: 'utf8', stdio: 'pipe',
+  }), (error) => {
+    assert.match(error.stdout, /Режим: продакшн/);
+    assert.match(error.stderr, /MNG_SITE_REPOSITORY/);
+    return error.status === 1;
+  });
+});

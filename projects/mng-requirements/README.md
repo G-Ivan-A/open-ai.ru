@@ -4,12 +4,24 @@
 публикуется в изолированном разделе сайта: <https://g-ivan-a.github.io/open-ai.ru/mng/>.
 Описание и версия — <https://g-ivan-a.github.io/open-ai.ru/projects/mng-requirements/>.
 
-Мастер витрины — приватная спица: тексты промптов,
-стандарты и сама витрина (`site/`) редактируются только там. open-ai.ru — хостинг уже
-собранной витрины: workflow [`pages.yml`](../../.github/workflows/pages.yml) забирает
-`site/` по токену только для чтения на зафиксированном коммите, ручного копирования нет.
+## Режимы работы
 
-## Источник: `source.json`
+- **Тестовый (по умолчанию).** Без `MNG_SITE_TOKEN` workflow собирает и проверяет
+  `tests/fixture/site/` без запросов к спице. На `main` эта витрина публикуется по
+  `/mng/`. Файл `source.json` повторяет `tests/fixture/source.json` (включая условный
+  SHA и имя репозитория). При изменении примера обновите оба файла.
+- **Продакшн.** Когда спица станет доступна, проверьте закреплённую версию в
+  `source.production.json`. В Settings → Secrets and variables → Actions задайте
+  `MNG_SITE_REPOSITORY` (owner/repo), затем `MNG_SITE_TOKEN` (Contents: Read-only).
+  Запустите Pages на `main`. Ошибка доступа остановит сборку. Для возврата к примеру
+  удалите токен и повторите запуск.
+
+В pull request публикации нет. Локально из корня после установки зависимостей
+выполните `npm run build`, `npm run check`, `npm test` и `node scripts/check-mng.mjs`
+(для браузерных проверок нужен Chrome или `CHROME_PATH`). Локальная сборка
+использует пример, пока явно не переданы пути к спице и её файлу версии.
+
+## Поля источника
 
 | Поле | Значение |
 | --- | --- |
@@ -22,15 +34,17 @@
 
 ## Как витрина попадает на сайт
 
+В тестовом режиме пропускаются шаги 1–2 и сценарии самой спицы.
+
 1. **Доступ** (`scripts/check-access.mjs`, ГК-2). Запросами к GitHub API проверяются
    закреплённый коммит и каталог `site/` на нём. Адрес задаёт секрет `MNG_SITE_REPOSITORY`,
    доступ для чтения даёт `MNG_SITE_TOKEN`. Если токен отозван или истёк (401), нет прав или нужна SSO-авторизация (403), репозиторий не
    виден токену (404), коммит не найден (422), сеть недоступна — сборка останавливается с
    аннотацией `::error` и причиной. Токен не печатается ни при каком исходе.
-2. **Загрузка.** `actions/checkout` спицы на коммите из `source.json` (sparse: `site/` и
+2. **Загрузка.** `actions/checkout` спицы на коммите из `source.production.json` (sparse: `site/` и
    каталог сценариев) в `.spoke/` — вне публикуемого `_site`, без сохранения учётных данных.
 3. **Подготовка** (`scripts/prepare-site.mjs`). Отпечаток `site/` и версия сверяются с
-   `source.json`; любое расхождение — отказ (пустая или чужая витрина не выкладывается).
+   выбранным файлом версии; любое расхождение — отказ (пустая или чужая витрина не выкладывается).
    Затем `site/` копируется в `_site/mng/` без изменений, кроме детерминированных правок,
    каждая из которых проверяет, что шаблон найден ровно ожидаемое число раз:
    - `gate.js`: `HOME_URL` — каталог витрины `/mng/` (в спице — адрес её собственного Pages);
@@ -77,14 +91,15 @@ GitHub Pages отдаёт файлы с `Cache-Control: max-age=600`. Чтобы
 
 ```sh
 # site/ спицы на новом коммите — в отдельный пустой каталог
+lock=projects/mng-requirements/source.production.json
 git -C <клон спицы> archive <sha> site | tar -x -C /tmp/mng-new
-node projects/mng-requirements/scripts/lock.mjs --update /tmp/mng-new/site --commit <sha> --version <x.y.z>
-npm run build -- --mng-source /tmp/mng-new/site --base-path /open-ai.ru/
-npm run check -- --site _site --base /open-ai.ru/
-node scripts/check-mng.mjs --site _site --reference /tmp/mng-new/site
+node projects/mng-requirements/scripts/lock.mjs --lock "$lock" --update /tmp/mng-new/site --commit <sha> --version <x.y.z>
+npm run build -- --mng-lock "$lock" --mng-source /tmp/mng-new/site --base-path /open-ai.ru/
+npm run check -- --site _site --lock "$lock" --base /open-ai.ru/
+node scripts/check-mng.mjs --site _site --lock "$lock" --base /open-ai.ru/ --reference /tmp/mng-new/site
 ```
 
-Изменение `source.json` проходит pull request; после слияния workflow публикует новую версию и
+Изменение `source.production.json` проходит pull request; после слияния workflow публикует новую версию и
 проверяет, что опубликованный `mng/deploy.json` содержит новые версию и коммит.
 
 ## Тестовая витрина

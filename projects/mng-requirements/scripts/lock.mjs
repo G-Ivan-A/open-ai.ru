@@ -7,7 +7,7 @@
 //   scenarios — Playwright-сценарии спицы и исходные срезы (before), на которых они пишутся.
 //
 //   node scripts/lock.mjs --github-output        — поля для шагов workflow ($GITHUB_OUTPUT);
-//   node scripts/lock.mjs --update <site/> --commit <sha> --version <x.y.z>
+//   node scripts/lock.mjs --lock source.production.json --update <site/> --commit <sha> --version <x.y.z>
 //                                               — перейти на новую сборку спицы.
 import { appendFileSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
@@ -16,6 +16,7 @@ import { treeHash } from './tree.mjs';
 
 export const PROJECT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const LOCK = path.join(PROJECT, 'source.json');
+export const FIXTURE_SITE = path.join(PROJECT, 'tests/fixture/site');
 
 const SHA = /^[0-9a-f]{40}$/;
 const VERSION = /^\d+\.\d+\.\d+$/;
@@ -46,16 +47,17 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     const i = args.indexOf(name);
     return i >= 0 ? args[i + 1] : undefined;
   };
+  const file = value('--lock') ?? LOCK;
   if (args.includes('--update')) {
-    const lock = JSON.parse(readFileSync(LOCK, 'utf8'));
+    const lock = JSON.parse(readFileSync(file, 'utf8'));
     lock.commit = value('--commit') ?? lock.commit;
     lock.version = value('--version') ?? lock.version;
     lock.tree = treeHash(path.resolve(value('--update')));
     validateLock(lock);
-    writeFileSync(LOCK, `${JSON.stringify(lock, null, 2)}\n`);
+    writeFileSync(file, `${JSON.stringify(lock, null, 2)}\n`);
     console.log(`source.json: ${lock.repository}@${lock.commit} v${lock.version}, ${lock.tree.files} файлов, ${lock.tree.sha256}`);
   } else {
-    const lock = readLock();
+    const lock = readLock(file);
     const fields = {
       repository: lock.repository,
       commit: lock.commit,

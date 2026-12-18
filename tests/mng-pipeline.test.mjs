@@ -28,7 +28,8 @@ const copySource = (name) => {
 
 describe('source.json', () => {
   test('реальный и тестовый source.json проходят проверку', () => {
-    assert.equal(readLock().path, 'site');
+    assert.deepEqual(readLock(), lock);
+    assert.equal(readLock(path.join(FIXTURE, '..', '..', 'source.production.json')).scenarios.runs.length, 2);
     assert.equal(lock.repository, 'example-owner/fixture-spoke');
   });
 

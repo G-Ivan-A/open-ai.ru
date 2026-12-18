@@ -28,7 +28,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { isDeepStrictEqual } from 'node:util';
 import path from 'node:path';
 import { chromium } from 'playwright-core';
-import { LOCK, readLock } from '../projects/mng-requirements/scripts/lock.mjs';
+import { FIXTURE_SITE, LOCK, readLock } from '../projects/mng-requirements/scripts/lock.mjs';
 import { serve } from './static-server.mjs';
 
 const SEARCHES = ['AIN', 'Ш-3', 'контекст', 'глоссарий', 'требования', 'нет-такого-промпта-xyz'];
@@ -226,10 +226,10 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   const site = path.resolve(arg('--site', '_site'));
   const reference = mkdtempSync(path.join(tmpdir(), 'mng-reference-'));
   process.on('exit', () => rmSync(reference, { recursive: true, force: true }));
-  cpSync(path.resolve(arg('--reference')), reference, { recursive: true });
+  cpSync(path.resolve(arg('--reference', FIXTURE_SITE)), reference, { recursive: true });
   sanitizeShowcase(reference);
   const lock = readLock(path.resolve(arg('--lock', LOCK)));
-  const base = arg('--base', '/open-ai.ru/');
+  const base = arg('--base', process.argv.includes('--reference') ? '/open-ai.ru/' : '/');
   const reportFile = process.argv.includes('--report') ? path.resolve(arg('--report')) : null;
   const steps = readFileSync(path.join(site, '404.html'), 'utf8').match(/var STEPS = (\[.*?\]);/);
   if (!steps) throw new Error('404.html: нет списка шагов витрины');

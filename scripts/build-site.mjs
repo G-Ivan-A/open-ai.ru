@@ -12,7 +12,7 @@
 //   _site/mng/                              — витрина Требования из site/ спицы на зафиксированном коммите;
 //   _site/.nojekyll                           — сайт уже собран, Jekyll не нужен.
 //
-// --mng-source обязателен: без витрины сайт не собирается (ГК-2, fail-closed).
+// По умолчанию CLI использует публичную тестовую витрину.
 // --base-path — путь сайта на хостинге (actions/configure-pages → base_path, например
 // /open-ai.ru/); нужен только странице 404, которую Pages отдаёт с любого адреса.
 // Повторная сборка из тех же входов даёт побайтово тот же _site (НФТ-5): без дат и случайных
@@ -22,7 +22,7 @@ import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build as buildBrochure } from '../projects/ai-team-management-program/scripts/build-site.mjs';
-import { LOCK, readLock } from '../projects/mng-requirements/scripts/lock.mjs';
+import { FIXTURE_SITE, LOCK, readLock } from '../projects/mng-requirements/scripts/lock.mjs';
 import { SourceError, prepare } from '../projects/mng-requirements/scripts/prepare-site.mjs';
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -129,7 +129,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     const result = build({
       out: arg('--out', path.join(ROOT, '_site')),
       basePath: arg('--base-path', '/'),
-      mngSource: arg('--mng-source'),
+      mngSource: arg('--mng-source', FIXTURE_SITE),
       mngLock: path.resolve(arg('--mng-lock', LOCK)),
     });
     console.log(`Сайт собран: ${result.out} (base path ${result.base})`);

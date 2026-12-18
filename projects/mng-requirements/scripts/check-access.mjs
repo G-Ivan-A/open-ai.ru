@@ -3,14 +3,15 @@
 //
 //   MNG_SITE_TOKEN=… node scripts/check-access.mjs [--lock source.json]
 //
-// Токен необязателен для публичного репозитория спицы. Если задан (fine-grained PAT,
+// Без токена CLI выбирает локальную тестовую витрину. Если задан (fine-grained PAT,
 // Contents: Read-only на репозиторий спицы), он проверяется запросами
 // GitHub API к закреплённому коммиту и каталогу site/ на нём. Любой отказ останавливает
 // публикацию с причиной: репозиторий не виден без токена, токен недействителен или отозван (401), нет прав
 // или исчерпан лимит (403/429), репозиторий не виден токену (404), коммит не найден (422),
 // сеть недоступна. Сам токен не печатается ни при каких исходах.
+import { appendFileSync } from 'node:fs';
 import path from 'node:path';
-import { LOCK, readLock } from './lock.mjs';
+import { PROJECT, readLock } from './lock.mjs';
 
 export const SECRET = 'MNG_SITE_TOKEN';
 
@@ -81,7 +82,15 @@ export async function checkAccess({ token, lock, fetchImpl = fetch }) {
 if (import.meta.url === `file://${process.argv[1]}`) {
   const i = process.argv.indexOf('--lock');
   try {
-    const lock = readLock(i > 0 ? path.resolve(process.argv[i + 1]) : LOCK);
+    const production = Boolean(process.env[SECRET]?.trim());
+    const file = production ? 'source.production.json' : 'source.json';
+    const lock = readLock(i > 0 ? path.resolve(process.argv[i + 1]) : path.join(PROJECT, file));
+    console.log(production ? 'Режим: продакшн (спица)' : 'Режим: тестовый (tests/fixture)');
+    if (process.argv.includes('--github-output')) {
+      appendFileSync(process.env.GITHUB_OUTPUT,
+        `mode=${production ? 'spoke' : 'fixture'}\nlock=projects/mng-requirements/${file}\n`);
+    }
+    if (!production) process.exit(0);
     if (lock.repository === "private/prompts") {
       const repository = process.env.MNG_SITE_REPOSITORY;
       if (!/^[\w.-]+\/[\w.-]+$/.test(repository ?? "")) throw new AccessError("Задайте секрет MNG_SITE_REPOSITORY (owner/repo).");

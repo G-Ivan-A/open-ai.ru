@@ -2,13 +2,8 @@
 # «ИИ в работе с командой» (/projects/ai-team-management-program/) и витрина Требования (/mng/).
 # Один стек — Node и статический HTML/JS (НФТ-3); Jekyll не используется.
 #
-# Адрес спицы и токен чтения задаются через MNG_SITE_REPOSITORY и MNG_SITE_TOKEN.
-#
-#   pull request — сборка и все проверки с настоящей витриной; если спица недоступна —
-#                  с тестовой витриной projects/mng-requirements/tests/fixture, ничего не публикуется.
-#   main         — сборка из спицы на закреплённом коммите, проверки и публикация. Если спица
-#                  недоступна (приватная без секрета, отозванный токен) — остановка с причиной (ГК-2);
-#                  источник Pages должен быть «GitHub Actions» (Settings → Pages → Source).
+# Без MNG_SITE_TOKEN используется tests/fixture, с токеном — MNG_SITE_REPOSITORY.
+# Публикация только из main после проверок выбранного источника.
 name: Pages — open-ai.ru
 
 on:
@@ -56,7 +51,7 @@ jobs:
           echo "base_path=${base_path}" >> "$GITHUB_OUTPUT"
           echo "Pages: источник ${build_type}, адрес ${html_url:-—}, base path ${base_path}"
           if [ "$build_type" != "workflow" ]; then
-            echo "::warning title=Источник Pages — «${build_type}»::До слияния (или до следующего запуска на main) владелец репозитория выбирает Settings → Pages → Source: GitHub Actions (секрет MNG_SITE_TOKEN нужен, только если репозиторий спицы приватный). Сайт больше не собирается Jekyll: штатная сборка «Deploy from a branch» после слияния опубликует main без стартовой страницы и витрины."
+            echo "::warning title=Источник Pages — «${build_type}»::До слияния (или до следующего запуска на main) владелец репозитория выбирает Settings → Pages → Source: GitHub Actions. Сайт больше не собирается Jekyll: штатная сборка «Deploy from a branch» после слияния опубликует main без стартовой страницы и витрины."
           fi
 
   build:
@@ -89,26 +84,16 @@ jobs:
           npm ci
           npm ci --prefix "$BROCHURE"
 
-      - name: Read pinned showcase source (source.json)
-        id: lock
-        run: node projects/mng-requirements/scripts/lock.mjs --github-output
-
-      # ГК-2: без секрета или с отозванным токеном публикация останавливается с причиной.
-      # В pull request без секрета (форк) — сборка с тестовой витриной.
-      - name: Check access to the showcase repository
+      - name: Select showcase mode and check access
         id: access
         env:
           MNG_SITE_TOKEN: ${{ secrets.MNG_SITE_TOKEN }}
           MNG_SITE_REPOSITORY: ${{ secrets.MNG_SITE_REPOSITORY }}
-        run: |
-          if node projects/mng-requirements/scripts/check-access.mjs; then
-            echo "mode=spoke" >> "$GITHUB_OUTPUT"
-          elif [ "$PUBLISH" != "true" ]; then
-            echo "::notice title=Тестовая витрина::Спица недоступна в этом pull request — сайт собирается и проверяется с projects/mng-requirements/tests/fixture. Публикация из main забирает настоящую витрину."
-            echo "mode=fixture" >> "$GITHUB_OUTPUT"
-          else
-            exit 1
-          fi
+        run: node projects/mng-requirements/scripts/check-access.mjs --github-output
+
+      - name: Read selected showcase source
+        id: lock
+        run: node projects/mng-requirements/scripts/lock.mjs --lock "${{ steps.access.outputs.lock }}" --github-output
 
       - name: Fetch showcase site/ at the pinned commit
         if: steps.access.outputs.mode == 'spoke'
@@ -153,17 +138,15 @@ jobs:
         run: |
           if [ "$MODE" = "spoke" ]; then
             echo "source=.spoke/main/${SPOKE_PATH}" >> "$GITHUB_OUTPUT"
-            echo "lock=projects/mng-requirements/source.json" >> "$GITHUB_OUTPUT"
           else
             echo "source=projects/mng-requirements/tests/fixture/site" >> "$GITHUB_OUTPUT"
-            echo "lock=projects/mng-requirements/tests/fixture/source.json" >> "$GITHUB_OUTPUT"
           fi
 
       # Содержимое site/ сверяется с отпечатком из source.json до сборки; расхождение — отказ.
       - name: Build site
         run: |
           node scripts/build-site.mjs --mng-source "${{ steps.mng.outputs.source }}" \
-            --mng-lock "${{ steps.mng.outputs.lock }}" --base-path "$BASE_PATH" --out _site
+            --mng-lock "${{ steps.access.outputs.lock }}" --base-path "$BASE_PATH" --out _site
 
       # brochure.pdf из репозитория публикуется как есть (повторная публикация побайтово та же),
       # если он соответствует content/*.md; иначе печатается заново из этой сборки.
@@ -185,7 +168,7 @@ jobs:
           python3 "$BROCHURE/tests/check_site.py" --site "_site/$BROCHURE" --require-pdf
 
       - name: Check site (old URLs, links, isolation, privacy)
-        run: node scripts/check-site.mjs --site _site --base "$BASE_PATH" --lock "${{ steps.mng.outputs.lock }}"
+        run: node scripts/check-site.mjs --site _site --base "$BASE_PATH" --lock "${{ steps.access.outputs.lock }}"
 
       - name: Unit and browser tests
         run: npm test
@@ -194,7 +177,7 @@ jobs:
         run: |
           mkdir -p reports
           node scripts/check-mng.mjs --site _site --reference "${{ steps.mng.outputs.source }}" \
-            --lock "${{ steps.mng.outputs.lock }}" --base "$BASE_PATH" --report reports/check-mng.json
+            --lock "${{ steps.access.outputs.lock }}" --base "$BASE_PATH" --report reports/check-mng.json
 
       - name: Spoke Playwright scenarios on the deployed showcase
         if: steps.access.outputs.mode == 'spoke'
@@ -227,7 +210,7 @@ jobs:
           if-no-files-found: ignore
 
       - name: Upload Pages artifact
-        if: env.PUBLISH == 'true' && steps.access.outputs.mode == 'spoke'
+        if: env.PUBLISH == 'true'
         uses: actions/upload-pages-artifact@v5
         with:
           path: _site

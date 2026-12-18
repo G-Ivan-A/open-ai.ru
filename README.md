@@ -66,7 +66,7 @@ Phase 0: Planning & Vision
 - `tests/` — `npm test`: конвейер витрины на публичной тестовой витрине, проверка
   доступа (ГК-2), стартовая страница и `404.html` в браузере.
 - `.github/workflows/pages.yml` — единый workflow для pull request и `main`:
-  проверка доступа к спице, загрузка `site/` по токену, сборка, `brochure.pdf`
+  выбор тестовой витрины или загрузка `site/` по токену, сборка, `brochure.pdf`
   (Puppeteer), все проверки и, для `main`, публикация на GitHub Pages с проверкой
   опубликованной версии. В pull request без доступа к секрету сборка и проверки идут на
   тестовой витрине, публикации нет.
@@ -75,11 +75,11 @@ Phase 0: Planning & Vision
 
 Владелец репозитория выполняет один раз, по порядку:
 
-1. **Секреты Actions для приватной спицы.** В `MNG_SITE_REPOSITORY` укажите полное имя
+1. **Необязательно, только для приватной спицы.** Без токена публикуется тестовая витрина. В `MNG_SITE_REPOSITORY` укажите полное имя
    репозитория (`owner/repo`), в `MNG_SITE_TOKEN` —
    fine-grained personal access token, Resource owner — `G-Ivan-A`, Repository access —
    только репозиторий промптов, Permissions — Contents: Read-only; добавить в Settings →
-   Secrets and variables → Actions → New repository secret. Если спица недоступна,
+   Secrets and variables → Actions → New repository secret. Если токен задан и спица недоступна,
    сборка `main` останавливается с причиной (ГК-2), ничего не публикуется.
 2. **Источник Pages.** Settings → Pages → Build and deployment → Source:
    **GitHub Actions** (вместо «Deploy from a branch»). Пока источник — ветка, workflow
@@ -95,7 +95,7 @@ Phase 0: Planning & Vision
 
 ```sh
 npm ci
-npm run build -- --mng-source <путь к site/ спицы> --base-path /open-ai.ru/
+npm run build -- --base-path /open-ai.ru/
 npm run check -- --site _site --base /open-ai.ru/
 npm test
 npm run serve -- --base /open-ai.ru/   # http://127.0.0.1:8137/open-ai.ru/
