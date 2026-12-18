@@ -27,7 +27,7 @@ try {
   }
   await page.goto(`${srv.url}/open-ai.ru/nope`);
   await page.screenshot({ path: `${outDir}/404.png` });
-  // Футер развёрнутой витрины: версия сборки, коммит спицы и «Все проекты» (НФТ-2, ФТ-3).
+  // Футер развёрнутой витрины: версия сборки и «Все проекты» (НФТ-2, ФТ-3).
   await page.setViewportSize({ width: 1280, height: 720 });
   await page.goto(`${srv.url}/open-ai.ru/mng/`);
   await page.locator('footer').last().screenshot({ path: `${outDir}/mng-footer.png` });

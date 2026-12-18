@@ -1,18 +1,17 @@
 #!/usr/bin/env node
 // Проверка собранного сайта open-ai.ru (issue #68): НФТ-1, ФТ-3, НФТ-4.
 //
-//   node scripts/check-site.mjs --site _site [--base /open-ai.ru/] [--lock <source.json>]
+//   node scripts/check-site.mjs --site _site [--base /open-ai.ru/]
 //
 //   • прежние адреса на месте: брошюра, её PDF, стили и значок (НФТ-1: ни один URL не стал 404);
 //   • стартовая страница ведёт в оба проекта; есть 404.html, витрина и страница «О витрине»;
 //   • внутренние ссылки и ресурсы всех HTML-страниц ведут на существующие файлы;
 //   • изоляция (ФТ-3): относительные ссылки витрины не выходят из /mng/, кроме явной
 //     «Все проекты» (data-deploy-home); брошюра не ссылается внутрь витрины;
-//   • приватность всего сайта (НФТ-4): нет токенов, ничего не загружается из приватной спицы.
+//   • приватность всего сайта (НФТ-4): нет токенов.
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { checkPrivacy } from '../projects/mng-requirements/scripts/check-privacy.mjs';
-import { LOCK, readLock } from '../projects/mng-requirements/scripts/lock.mjs';
 import { listFiles } from '../projects/mng-requirements/scripts/tree.mjs';
 
 const BROCHURE = 'projects/ai-team-management-program/';
@@ -67,7 +66,7 @@ function exists(site, rel) {
   return statSync(file).isDirectory() ? existsSync(path.join(file, 'index.html')) : true;
 }
 
-export function checkSite({ site, base = '/', lock = readLock() }) {
+export function checkSite({ site, base = '/' }) {
   site = path.resolve(site);
   const errors = [];
   for (const rel of REQUIRED) {
@@ -101,9 +100,9 @@ export function checkSite({ site, base = '/', lock = readLock() }) {
   for (const href of ['mng/', BROCHURE]) {
     if (!index.includes(`href="${href}"`)) errors.push(`index.html: нет ссылки на ${href}`);
   }
-  const privacy = checkPrivacy(site, lock);
+  const privacy = checkPrivacy(site);
   errors.push(...privacy.errors);
-  return { errors: [...new Set(errors)], files: files.length, pages: pages.length, links: checked, anchors: privacy.anchors };
+  return { errors: [...new Set(errors)], files: files.length, pages: pages.length, links: checked };
 }
 
 function arg(name, fallback) {
@@ -115,7 +114,6 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   const result = checkSite({
     site: arg('--site', '_site'),
     base: arg('--base', '/'),
-    lock: readLock(path.resolve(arg('--lock', LOCK))),
   });
   console.log(`Сайт: ${result.files} файлов, ${result.pages} HTML-страниц, ${result.links} внутренних ссылок проверено.`);
   if (result.errors.length) {
@@ -123,5 +121,5 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     if (process.env.GITHUB_ACTIONS) console.log(`::error title=Проверка сайта не пройдена::${result.errors.length} ошибок, см. лог шага`);
     process.exit(1);
   }
-  console.log('✔ Прежние адреса на месте, ссылки целы, проекты изолированы, приватных источников и токенов нет.');
+  console.log('✔ Прежние адреса на месте, ссылки целы, проекты изолированы, токенов нет.');
 }

@@ -1,0 +1,72 @@
+/* Issue #490: строка проверки БА под «Результатом» в карточке шага и
+   переключатель формата шагов (системные / декомпозированные). Отдельный файл:
+   styles.css, v2.css и standards.css заморожены проверками релиза 2.8.6. */
+.testkit-check {
+  margin: 0;
+  padding: 6px 10px;
+  border-left: 3px solid var(--teal);
+  background: rgba(15, 118, 110, 0.08);
+  font-size: 0.86rem;
+}
+
+.testkit-check[data-check-kind="technical"] {
+  border-left-color: var(--border);
+  background: transparent;
+  color: var(--muted);
+}
+
+.step-format-switch {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin: 8px 0 12px;
+}
+
+.step-format-label {
+  color: var(--muted);
+  font-size: 0.9rem;
+  font-weight: 700;
+}
+
+.working-prompt-path {
+  overflow-wrap: anywhere;
+}
+
+.prompt-card[data-family="working"] {
+  scroll-margin-top: calc(var(--topbar-height, 90px) + 12px);
+}
+
+.prompt-card[data-family="working"]:focus {
+  outline: 2px solid var(--amber);
+  outline-offset: 2px;
+}
+
+.testkit-edition-status {
+  margin-inline-start: 6px;
+}
+
+/* A-IN card forms and prompt size, issue #509. */
+.testkit-reader-bar { flex-wrap: wrap; }
+.ain-forms { flex-wrap: wrap; }
+.testkit-size { margin: .5rem 0; font-size: .85rem; color: var(--muted); overflow-wrap: anywhere; }
+.ain-contract-card { padding: 1rem; }
+.ain-contract-card .testkit-prompt-text { max-height: 22rem; white-space: pre-wrap; }
+
+.testkit-kb-sources {
+  display: grid;
+  gap: .35rem;
+  margin-block-end: .75rem;
+  font-weight: 600;
+}
+
+.testkit-kb-sources input {
+  min-width: 0;
+  padding: .55rem .65rem;
+  border: 1px solid var(--border);
+  border-radius: .4rem;
+  background: var(--surface);
+  color: inherit;
+  font: inherit;
+  font-weight: 400;
+}

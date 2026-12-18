@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Сборка всего сайта open-ai.ru одним стеком — Node + статический HTML/JS (issue #68, НФТ-3).
 //
-//   node scripts/build-site.mjs --mng-source <каталог site/ спицы> [--mng-lock <source.json>]
+//   node scripts/build-site.mjs
 //                               [--out _site] [--base-path /]
 //
 //   _site/index.html                          — стартовая страница (hub/index.html): два проекта;
@@ -9,10 +9,9 @@
 //   _site/assets/                             — стили и значки стартовой страницы;
 //   _site/projects/ai-team-management-program/ — брошюра «ИИ в работе с командой» (прежние URL);
 //   _site/projects/mng-requirements/               — страница «О витрине Требования»;
-//   _site/mng/                              — витрина Требования из site/ спицы на зафиксированном коммите;
+//   _site/mng/                              — витрина Требования из projects/mng-requirements/site/
 //   _site/.nojekyll                           — сайт уже собран, Jekyll не нужен.
 //
-// --mng-source обязателен: без витрины сайт не собирается (ГК-2, fail-closed).
 // --base-path — путь сайта на хостинге (actions/configure-pages → base_path, например
 // /open-ai.ru/); нужен только странице 404, которую Pages отдаёт с любого адреса.
 // Повторная сборка из тех же входов даёт побайтово тот же _site (НФТ-5): без дат и случайных
@@ -22,7 +21,6 @@ import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build as buildBrochure } from '../projects/ai-team-management-program/scripts/build-site.mjs';
-import { LOCK, readLock } from '../projects/mng-requirements/scripts/lock.mjs';
 import { SourceError, prepare } from '../projects/mng-requirements/scripts/prepare-site.mjs';
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -33,7 +31,7 @@ const MNG_PAGE = path.join(ROOT, 'projects/mng-requirements/page/index.html');
 // на брошюру: корень сайта раньше переадресовывал туда с сохранением якоря.
 export const LANDING_IDS = ['top', 'main', 'projects', 'projects-title', 'project-team', 'project-mng'];
 
-// Разделы SPA витрины (const PAGES в app.js спицы) — для адресов вида /mng/catalog.
+// Разделы SPA витрины (const PAGES в app.js) — для адресов вида /mng/catalog.
 export const MNG_PAGES = ['about', 'catalog', 'standards', 'dashboard', 'roadmap', 'processes', 'patterns', 'glossary'];
 
 const sha = (data) => createHash('sha256').update(data).digest('hex');
@@ -78,31 +76,23 @@ export function mngSteps(mngDir) {
   return [...new Set(codes)];
 }
 
-export function mngVars(lock, prepared) {
-  return {
-    'mng.version': escapeHtml(lock.version),
-    'mng.commit': escapeHtml(lock.commit),
-    'mng.short': escapeHtml(lock.commit.slice(0, 7)),
-    'mng.path': escapeHtml(lock.path),
-    'mng.files': String(prepared.source.files),
-    'mng.tree': escapeHtml(prepared.source.sha256),
-  };
-}
-
-export function build({ out, basePath = '/', mngSource, mngLock = LOCK }) {
-  if (!mngSource) throw new SourceError('Не указан --mng-source: без витрины Требования сайт не собирается (fail-closed).');
+export function build({ out, basePath = '/' }) {
   out = path.resolve(out);
   const base = normalizeBasePath(basePath);
-  const lock = readLock(mngLock);
 
   rmSync(out, { recursive: true, force: true });
   mkdirSync(out, { recursive: true });
 
   // Витрина первой: при любой ошибке источника сборка останавливается до остальных файлов.
-  const mng = prepare({ source: mngSource, out: path.join(out, 'mng'), lock });
+  const mng = prepare(path.join(out, 'mng'));
   buildBrochure(path.join(out, 'projects/ai-team-management-program'));
 
-  const vars = { ...mngVars(lock, mng), landingIds: scriptJson(LANDING_IDS) };
+  const vars = {
+    'mng.version': escapeHtml(mng.version),
+    'mng.files': String(mng.files),
+    'mng.tree': mng.sha256,
+    landingIds: scriptJson(LANDING_IDS),
+  };
   const page = (rel) => readFileSync(path.join(HUB, rel), 'utf8');
   cpSync(path.join(HUB, 'assets'), path.join(out, 'assets'), { recursive: true });
   writeFileSync(path.join(out, 'index.html'), fill(page('index.html'), vars));
@@ -116,7 +106,7 @@ export function build({ out, basePath = '/', mngSource, mngLock = LOCK }) {
   writeFileSync(path.join(out, 'projects/mng-requirements/index.html'),
     fill(readFileSync(MNG_PAGE, 'utf8'), vars, { assetPrefix: '../../' }));
   writeFileSync(path.join(out, '.nojekyll'), '');
-  return { out, base, lock, mng };
+  return { out, base, mng };
 }
 
 function arg(name, fallback) {
@@ -129,11 +119,9 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     const result = build({
       out: arg('--out', path.join(ROOT, '_site')),
       basePath: arg('--base-path', '/'),
-      mngSource: arg('--mng-source'),
-      mngLock: path.resolve(arg('--mng-lock', LOCK)),
     });
     console.log(`Сайт собран: ${result.out} (base path ${result.base})`);
-    console.log(`Витрина Требования v${result.lock.version} @ ${result.lock.commit}: ${result.mng.output.files} файлов, sha256 ${result.mng.output.sha256}`);
+    console.log(`Витрина Требования v${result.mng.version}: ${result.mng.files} файлов`);
   } catch (error) {
     const message = error instanceof SourceError ? error.message : error.stack;
     if (process.env.GITHUB_ACTIONS) {
