@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Фиксация источника витрины (issue #68, НФТ-5): projects/mango-bcreq/source.json.
+// Фиксация источника витрины (issue #68, НФТ-5): projects/mng-requirements/source.json.
 //   repository / commit / path — откуда берётся site/ (коммит — полный SHA, не ветка);
 //   version   — версия сборки витрины (должна совпасть с версией в site/index.html);
 //   tree      — отпечаток site/ на этом коммите (scripts/tree.mjs): забранное содержимое

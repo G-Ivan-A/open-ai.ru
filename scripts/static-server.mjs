@@ -2,12 +2,12 @@
 //   • «/каталог/» → index.html; «/каталог» без слэша → 301 на «/каталог/»;
 //   • отсутствующий путь → 404.html из корня сайта со статусом 404 (как Pages);
 //   • mounts — дополнительные префиксы, отданные из других каталогов. Их использует
-//     прогон сценариев спицы: /before/site/ — исходный срез, /after/site/ — /mango/;
+//     прогон сценариев спицы: /before/site/ — исходный срез, /after/site/ — /mng/;
 //   • base — путь сайта, как у project Pages (/open-ai.ru/): root отдаётся под ним,
 //     всё вне base — 404.
 //
 //   node scripts/static-server.mjs --root _site [--port 8137] [--base /open-ai.ru/]
-//                                  [--mount /after/site/=_site/mango]
+//                                  [--mount /after/site/=_site/mng]
 import { createServer } from 'node:http';
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';

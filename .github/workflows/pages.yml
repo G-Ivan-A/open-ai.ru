@@ -1,14 +1,11 @@
 # Сайт open-ai.ru на GitHub Pages (issue #68): стартовая страница с двумя проектами, брошюра
-# «ИИ в работе с командой» (/projects/ai-team-management-program/) и витрина BCREQ (/mango/).
+# «ИИ в работе с командой» (/projects/ai-team-management-program/) и витрина Требования (/mng/).
 # Один стек — Node и статический HTML/JS (НФТ-3); Jekyll не используется.
 #
-# Витрина забирается из репозитория спицы (projects/mango-bcreq/source.json: репозиторий,
-# полный SHA коммита, отпечаток каталога site/). Репозиторий публичный — токен не нужен;
-# если его снова сделают приватным, нужен секрет MANGO_SITE_TOKEN (fine-grained PAT,
-# Contents: Read-only). Ручного копирования нет.
+# Адрес спицы и токен чтения задаются через MNG_SITE_REPOSITORY и MNG_SITE_TOKEN.
 #
 #   pull request — сборка и все проверки с настоящей витриной; если спица недоступна —
-#                  с тестовой витриной projects/mango-bcreq/tests/fixture, ничего не публикуется.
+#                  с тестовой витриной projects/mng-requirements/tests/fixture, ничего не публикуется.
 #   main         — сборка из спицы на закреплённом коммите, проверки и публикация. Если спица
 #                  недоступна (приватная без секрета, отозванный токен) — остановка с причиной (ГК-2);
 #                  источник Pages должен быть «GitHub Actions» (Settings → Pages → Source).
@@ -59,7 +56,7 @@ jobs:
           echo "base_path=${base_path}" >> "$GITHUB_OUTPUT"
           echo "Pages: источник ${build_type}, адрес ${html_url:-—}, base path ${base_path}"
           if [ "$build_type" != "workflow" ]; then
-            echo "::warning title=Источник Pages — «${build_type}»::До слияния (или до следующего запуска на main) владелец репозитория выбирает Settings → Pages → Source: GitHub Actions (секрет MANGO_SITE_TOKEN нужен, только если репозиторий спицы приватный). Сайт больше не собирается Jekyll: штатная сборка «Deploy from a branch» после слияния опубликует main без стартовой страницы и витрины."
+            echo "::warning title=Источник Pages — «${build_type}»::До слияния (или до следующего запуска на main) владелец репозитория выбирает Settings → Pages → Source: GitHub Actions (секрет MNG_SITE_TOKEN нужен, только если репозиторий спицы приватный). Сайт больше не собирается Jekyll: штатная сборка «Deploy from a branch» после слияния опубликует main без стартовой страницы и витрины."
           fi
 
   build:
@@ -94,20 +91,20 @@ jobs:
 
       - name: Read pinned showcase source (source.json)
         id: lock
-        run: node projects/mango-bcreq/scripts/lock.mjs --github-output
+        run: node projects/mng-requirements/scripts/lock.mjs --github-output
 
       # ГК-2: без секрета или с отозванным токеном публикация останавливается с причиной.
       # В pull request без секрета (форк) — сборка с тестовой витриной.
       - name: Check access to the showcase repository
         id: access
         env:
-          MANGO_SITE_TOKEN: ${{ secrets.MANGO_SITE_TOKEN }}
+          MNG_SITE_TOKEN: ${{ secrets.MNG_SITE_TOKEN }}
+          MNG_SITE_REPOSITORY: ${{ secrets.MNG_SITE_REPOSITORY }}
         run: |
-          # Секрет необязателен, пока репозиторий спицы публичный: проверка идёт анонимно.
-          if node projects/mango-bcreq/scripts/check-access.mjs; then
+          if node projects/mng-requirements/scripts/check-access.mjs; then
             echo "mode=spoke" >> "$GITHUB_OUTPUT"
           elif [ "$PUBLISH" != "true" ]; then
-            echo "::notice title=Тестовая витрина::Спица недоступна в этом pull request — сайт собирается и проверяется с projects/mango-bcreq/tests/fixture. Публикация из main забирает настоящую витрину."
+            echo "::notice title=Тестовая витрина::Спица недоступна в этом pull request — сайт собирается и проверяется с projects/mng-requirements/tests/fixture. Публикация из main забирает настоящую витрину."
             echo "mode=fixture" >> "$GITHUB_OUTPUT"
           else
             exit 1
@@ -117,9 +114,9 @@ jobs:
         if: steps.access.outputs.mode == 'spoke'
         uses: actions/checkout@v7
         with:
-          repository: ${{ steps.lock.outputs.repository }}
+          repository: ${{ secrets.MNG_SITE_REPOSITORY }}
           ref: ${{ steps.lock.outputs.commit }}
-          token: ${{ secrets.MANGO_SITE_TOKEN || github.token }}
+          token: ${{ secrets.MNG_SITE_TOKEN || github.token }}
           path: .spoke/main
           persist-credentials: false
           sparse-checkout: |
@@ -130,9 +127,9 @@ jobs:
         if: steps.access.outputs.mode == 'spoke'
         uses: actions/checkout@v7
         with:
-          repository: ${{ steps.lock.outputs.repository }}
+          repository: ${{ secrets.MNG_SITE_REPOSITORY }}
           ref: ${{ steps.lock.outputs.before-browser-smoke }}
-          token: ${{ secrets.MANGO_SITE_TOKEN || github.token }}
+          token: ${{ secrets.MNG_SITE_TOKEN || github.token }}
           path: .spoke/smoke
           persist-credentials: false
           sparse-checkout: ${{ steps.lock.outputs.path }}
@@ -141,32 +138,32 @@ jobs:
         if: steps.access.outputs.mode == 'spoke'
         uses: actions/checkout@v7
         with:
-          repository: ${{ steps.lock.outputs.repository }}
+          repository: ${{ secrets.MNG_SITE_REPOSITORY }}
           ref: ${{ steps.lock.outputs.before-route-browser }}
-          token: ${{ secrets.MANGO_SITE_TOKEN || github.token }}
+          token: ${{ secrets.MNG_SITE_TOKEN || github.token }}
           path: .spoke/route
           persist-credentials: false
           sparse-checkout: ${{ steps.lock.outputs.path }}
 
       - name: Select showcase source
-        id: mango
+        id: mng
         env:
           MODE: ${{ steps.access.outputs.mode }}
           SPOKE_PATH: ${{ steps.lock.outputs.path }}
         run: |
           if [ "$MODE" = "spoke" ]; then
             echo "source=.spoke/main/${SPOKE_PATH}" >> "$GITHUB_OUTPUT"
-            echo "lock=projects/mango-bcreq/source.json" >> "$GITHUB_OUTPUT"
+            echo "lock=projects/mng-requirements/source.json" >> "$GITHUB_OUTPUT"
           else
-            echo "source=projects/mango-bcreq/tests/fixture/site" >> "$GITHUB_OUTPUT"
-            echo "lock=projects/mango-bcreq/tests/fixture/source.json" >> "$GITHUB_OUTPUT"
+            echo "source=projects/mng-requirements/tests/fixture/site" >> "$GITHUB_OUTPUT"
+            echo "lock=projects/mng-requirements/tests/fixture/source.json" >> "$GITHUB_OUTPUT"
           fi
 
       # Содержимое site/ сверяется с отпечатком из source.json до сборки; расхождение — отказ.
       - name: Build site
         run: |
-          node scripts/build-site.mjs --mango-source "${{ steps.mango.outputs.source }}" \
-            --mango-lock "${{ steps.mango.outputs.lock }}" --base-path "$BASE_PATH" --out _site
+          node scripts/build-site.mjs --mng-source "${{ steps.mng.outputs.source }}" \
+            --mng-lock "${{ steps.mng.outputs.lock }}" --base-path "$BASE_PATH" --out _site
 
       # brochure.pdf из репозитория публикуется как есть (повторная публикация побайтово та же),
       # если он соответствует content/*.md; иначе печатается заново из этой сборки.
@@ -188,7 +185,7 @@ jobs:
           python3 "$BROCHURE/tests/check_site.py" --site "_site/$BROCHURE" --require-pdf
 
       - name: Check site (old URLs, links, isolation, privacy)
-        run: node scripts/check-site.mjs --site _site --base "$BASE_PATH" --lock "${{ steps.mango.outputs.lock }}"
+        run: node scripts/check-site.mjs --site _site --base "$BASE_PATH" --lock "${{ steps.mng.outputs.lock }}"
 
       - name: Unit and browser tests
         run: npm test
@@ -196,8 +193,8 @@ jobs:
       - name: Showcase works identically to the spoke (browser)
         run: |
           mkdir -p reports
-          node scripts/check-mango.mjs --site _site --reference "${{ steps.mango.outputs.source }}" \
-            --lock "${{ steps.mango.outputs.lock }}" --base "$BASE_PATH" --report reports/check-mango.json
+          node scripts/check-mng.mjs --site _site --reference "${{ steps.mng.outputs.source }}" \
+            --lock "${{ steps.mng.outputs.lock }}" --base "$BASE_PATH" --report reports/check-mng.json
 
       - name: Spoke Playwright scenarios on the deployed showcase
         if: steps.access.outputs.mode == 'spoke'
@@ -206,17 +203,17 @@ jobs:
           SCENARIOS: ${{ steps.lock.outputs.scenarios-path }}
         run: |
           node scripts/run-spoke-scenarios.mjs --scenarios ".spoke/main/$SCENARIOS" \
-            --reference ".spoke/main/$SPOKE_PATH" --after _site/mango \
+            --reference ".spoke/main/$SPOKE_PATH" --after _site/mng \
             --smoke-before ".spoke/smoke/$SPOKE_PATH" --route-before ".spoke/route/$SPOKE_PATH" \
             --out "$RUNNER_TEMP/scenarios" --report reports/spoke-scenarios.json
 
       - name: Site fingerprint
         run: |
           node --input-type=module -e "
-            import { treeHash } from './projects/mango-bcreq/scripts/tree.mjs';
-            const site = treeHash('_site'), mango = treeHash('_site/mango');
+            import { treeHash } from './projects/mng-requirements/scripts/tree.mjs';
+            const site = treeHash('_site'), mng = treeHash('_site/mng');
             console.log('_site: ' + site.files + ' файлов, sha256 ' + site.sha256);
-            console.log('_site/mango: ' + mango.files + ' файлов, sha256 ' + mango.sha256);
+            console.log('_site/mng: ' + mng.files + ' файлов, sha256 ' + mng.sha256);
           " | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Upload reports and brochure.pdf
@@ -268,21 +265,21 @@ jobs:
         run: |
           expected="$EXPECTED"
           for attempt in $(seq 1 20); do
-            got="$(curl -fsS -H 'Cache-Control: no-cache' "${PAGE_URL}mango/deploy.json?run=${GITHUB_RUN_ID}-${attempt}" \
+            got="$(curl -fsS -H 'Cache-Control: no-cache' "${PAGE_URL}mng/deploy.json?run=${GITHUB_RUN_ID}-${attempt}" \
               | node -e 'let s = ""; process.stdin.on("data", (d) => s += d).on("end", () => { try { const d = JSON.parse(s); console.log(d.version + " " + d.commit) } catch { console.log("") } })')" || got=""
             if [ "$got" = "$expected" ]; then break; fi
             echo "Попытка ${attempt}: опубликовано «${got:-—}», ожидается «${expected}»"
             sleep 15
           done
           if [ "$got" != "$expected" ]; then
-            echo "::error title=Опубликованная витрина не обновилась::${PAGE_URL}mango/deploy.json: «${got:-—}» вместо «${expected}»"
+            echo "::error title=Опубликованная витрина не обновилась::${PAGE_URL}mng/deploy.json: «${got:-—}» вместо «${expected}»"
             exit 1
           fi
-          for rel in "" mango/ projects/ai-team-management-program/ projects/ai-team-management-program/brochure.pdf projects/mango-bcreq/; do
+          for rel in "" mng/ projects/ai-team-management-program/ projects/ai-team-management-program/brochure.pdf projects/mng-requirements/; do
             code="$(curl -s -o /dev/null -w '%{http_code}' "${PAGE_URL}${rel}")"
             echo "${code} ${PAGE_URL}${rel}"
             [ "$code" = "200" ] || { echo "::error title=Адрес недоступен::${PAGE_URL}${rel} → ${code}"; exit 1; }
           done
-          code="$(curl -s -o /dev/null -w '%{http_code}' "${PAGE_URL}mango/ain-06")"
-          echo "${code} ${PAGE_URL}mango/ain-06 (404.html переадресует в витрину)"
-          [ "$code" = "404" ] || { echo "::error title=Страница 404::${PAGE_URL}mango/ain-06 → ${code}"; exit 1; }
+          code="$(curl -s -o /dev/null -w '%{http_code}' "${PAGE_URL}mng/ain-06")"
+          echo "${code} ${PAGE_URL}mng/ain-06 (404.html переадресует в витрину)"
+          [ "$code" = "404" ] || { echo "::error title=Страница 404::${PAGE_URL}mng/ain-06 → ${code}"; exit 1; }

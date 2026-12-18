@@ -1,19 +1,19 @@
-// Сборка сайта и витрины BCREQ без браузера (issue #68): fail-closed, детерминизм, приватность.
+// Сборка сайта и витрины Требования без браузера (issue #68): fail-closed, детерминизм, приватность.
 import assert from 'node:assert/strict';
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { after, describe, test } from 'node:test';
-import { build, fill, mangoSteps, normalizeBasePath, ROOT } from '../scripts/build-site.mjs';
+import { build, fill, mngSteps, normalizeBasePath, ROOT } from '../scripts/build-site.mjs';
 import { checkSite, links, target } from '../scripts/check-site.mjs';
-import { checkPrivacy } from '../projects/mango-bcreq/scripts/check-privacy.mjs';
-import { readLock, validateLock } from '../projects/mango-bcreq/scripts/lock.mjs';
+import { checkPrivacy } from '../projects/mng-requirements/scripts/check-privacy.mjs';
+import { readLock, validateLock } from '../projects/mng-requirements/scripts/lock.mjs';
 import {
   SourceError, patchApp, patchGate, patchIndex, prepare, verifySource, versionAssets,
-} from '../projects/mango-bcreq/scripts/prepare-site.mjs';
-import { treeHash } from '../projects/mango-bcreq/scripts/tree.mjs';
+} from '../projects/mng-requirements/scripts/prepare-site.mjs';
+import { treeHash } from '../projects/mng-requirements/scripts/tree.mjs';
 
-const FIXTURE = path.join(ROOT, 'projects/mango-bcreq/tests/fixture');
+const FIXTURE = path.join(ROOT, 'projects/mng-requirements/tests/fixture');
 const SOURCE = path.join(FIXTURE, 'site');
 const LOCK_FILE = path.join(FIXTURE, 'source.json');
 const lock = readLock(LOCK_FILE);
@@ -160,30 +160,30 @@ describe('шаблоны и адреса', () => {
     assert.throws(() => normalizeBasePath('/"><script>/'), /Некорректный/);
   });
 
-  test('mangoSteps: коды шагов из test-kit и a-in-kit; неожиданный код — ошибка', () => {
-    assert.deepEqual(mangoSteps(SOURCE), ['Ш-0', 'Ш-3', 'Ш-В', 'AIN-01', 'AIN-06', 'AIN-24']);
+  test('mngSteps: коды шагов из test-kit и a-in-kit; неожиданный код — ошибка', () => {
+    assert.deepEqual(mngSteps(SOURCE), ['Ш-0', 'Ш-3', 'Ш-В', 'AIN-01', 'AIN-06', 'AIN-24']);
     const dir = copySource('bad-steps');
     writeFileSync(path.join(dir, 'data/a-in-kit.json'), '{"steps":[{"id":"<img>"}]}');
-    assert.throws(() => mangoSteps(dir), /Неожиданные коды шагов витрины: <img>/);
+    assert.throws(() => mngSteps(dir), /Неожиданные коды шагов витрины: <img>/);
   });
 });
 
 describe('сборка всего сайта', () => {
-  test('без --mango-source сайт не собирается', () => {
-    assert.throws(() => build({ out: path.join(tmp, 'no-source') }), /Не указан --mango-source/);
+  test('без --mng-source сайт не собирается', () => {
+    assert.throws(() => build({ out: path.join(tmp, 'no-source') }), /Не указан --mng-source/);
   });
 
   test('ошибка источника останавливает сборку до публикации остальных файлов', () => {
     const out = path.join(tmp, 'broken');
     const dir = copySource('broken-source');
     writeFileSync(path.join(dir, 'app.js'), 'changed');
-    assert.throws(() => build({ out, mangoSource: dir, mangoLock: LOCK_FILE }), SourceError);
+    assert.throws(() => build({ out, mngSource: dir, mngLock: LOCK_FILE }), SourceError);
     assert.throws(() => readFileSync(path.join(out, 'index.html')), /ENOENT/);
   });
 
   test('повторная сборка побайтово та же (НФТ-5), проверка сайта проходит', () => {
-    const a = build({ out: path.join(tmp, 'site-a'), basePath: '/open-ai.ru/', mangoSource: SOURCE, mangoLock: LOCK_FILE });
-    const b = build({ out: path.join(tmp, 'site-b'), basePath: '/open-ai.ru/', mangoSource: SOURCE, mangoLock: LOCK_FILE });
+    const a = build({ out: path.join(tmp, 'site-a'), basePath: '/open-ai.ru/', mngSource: SOURCE, mngLock: LOCK_FILE });
+    const b = build({ out: path.join(tmp, 'site-b'), basePath: '/open-ai.ru/', mngSource: SOURCE, mngLock: LOCK_FILE });
     assert.deepEqual(treeHash(a.out), treeHash(b.out));
     const result = checkSite({ site: a.out, base: '/open-ai.ru/', lock });
     assert.deepEqual(result.errors, []);
@@ -195,29 +195,44 @@ describe('сборка всего сайта', () => {
     assert.match(notFound, /"Ш-В","AIN-01","AIN-06","AIN-24"/);
   });
 
-  test('check-site ловит битую ссылку, выход витрины из /mango/ и ссылку брошюры в витрину', () => {
+  test('check-site ловит битую ссылку, выход витрины из /mng/ и ссылку брошюры в витрину', () => {
     const out = path.join(tmp, 'site-c');
-    build({ out, mangoSource: SOURCE, mangoLock: LOCK_FILE });
+    build({ out, mngSource: SOURCE, mngLock: LOCK_FILE });
     const append = (rel, html) => writeFileSync(path.join(out, rel), readFileSync(path.join(out, rel), 'utf8').replace('</body>', `${html}</body>`));
-    append('mango/index.html', '<a href="../projects/ai-team-management-program/">x</a>');
-    append('projects/ai-team-management-program/index.html', '<a href="../../mango/#catalog">x</a><img src="assets/none.png" alt="">');
+    append('mng/index.html', '<a href="../projects/ai-team-management-program/">x</a>');
+    append('projects/ai-team-management-program/index.html', '<a href="../../mng/#catalog">x</a><img src="assets/none.png" alt="">');
     rmSync(path.join(out, 'projects/ai-team-management-program/brochure.pdf'));
     const { errors } = checkSite({ site: out, lock });
     assert.deepEqual(errors.sort(), [
       'index.html: битая ссылка projects/ai-team-management-program/brochure.pdf',
-      'mango/index.html: витрина ссылается за пределы /mango/: ../projects/ai-team-management-program/',
+      'mng/index.html: витрина ссылается за пределы /mng/: ../projects/ai-team-management-program/',
       'projects/ai-team-management-program/index.html: битая ссылка assets/none.png',
       'projects/ai-team-management-program/index.html: битая ссылка brochure.pdf',
-      'projects/ai-team-management-program/index.html: брошюра ссылается внутрь витрины: ../../mango/#catalog',
+      'projects/ai-team-management-program/index.html: брошюра ссылается внутрь витрины: ../../mng/#catalog',
       'нет projects/ai-team-management-program/brochure.pdf',
     ]);
   });
 
   test('links/target: относительные и абсолютные адреса, выход за пределы сайта', () => {
     assert.deepEqual(links('<a class="x" href="a/">A</a><script>var s = "<a href=\\"no\\">";</script><img src="b.png" alt="">').map((l) => l.url), ['a/', 'b.png']);
-    assert.deepEqual(target('mango/index.html', '../', '/'), { path: '' });
-    assert.deepEqual(target('404.html', '/open-ai.ru/mango/?x#y', '/open-ai.ru/'), { path: 'mango/' });
+    assert.deepEqual(target('mng/index.html', '../', '/'), { path: '' });
+    assert.deepEqual(target('404.html', '/open-ai.ru/mng/?x#y', '/open-ai.ru/'), { path: 'mng/' });
     assert.deepEqual(target('index.html', '/other/', '/open-ai.ru/'), { outside: true, path: '/other/' });
     assert.deepEqual(target('index.html', '../x', '/'), { outside: true, path: '../x' });
+  });
+});
+
+test('публикация заменяет адрес спицы, сохраняя текст промпта, runtime и KB', () => {
+  const source = copySource('private');
+  const out = path.join(tmp, 'public');
+  const url = 'https://github.com/example-owner/fixture-spoke';
+  const keep = 'BCREQ\nhttps://github.com/example-owner/fixture-ba-ai-runtime/docs/kb/';
+  const file = 'data/prompts.json';
+  writeFileSync(path.join(source, file), JSON.stringify({
+    title: 'BCREQ', body: `${url}/blob/main/p.md\n${keep}`,
+  }));
+  prepare({ source, out, lock: { ...lock, tree: treeHash(source) } });
+  assert.deepEqual(JSON.parse(readFileSync(path.join(out, file))), {
+    title: 'Требования', body: `[СПИЦА_ПРОМПТОВ]/blob/main/p.md\n${keep}`,
   });
 });
